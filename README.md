@@ -6,7 +6,7 @@
 
 无后端、无图表库；所有天文计算都在浏览器本地完成，断网也能正常算历史与推算。定位会联网：**PC 版一律用 IP 定位服务**（ipwho.is → geojs.io）推测城市级位置；**手机版先请求浏览器定位，不可用时再按 IP 推测**；两次都失败才回退默认地点沈阳。地点、主题、时间范围、最近一次定位与 IP 结果都记在 localStorage。
 
-在线版本（临时地址）：<https://b6nehma3q523l.space.mcode.cn>；固定网址（GitHub Pages）的部署步骤见 [docs/GITHUB_PAGES.md](docs/GITHUB_PAGES.md)。
+在线版本（固定网址，GitHub Pages）：<https://gentlepirate.github.io/solar-noon/>（部署步骤见 [docs/GITHUB_PAGES.md](docs/GITHUB_PAGES.md)；旧临时地址 <https://b6nehma3q523l.space.mcode.cn> 待清理）。
 
 ![浅色主题 · 桌面端整页](docs/screenshots/desktop-light.png)
 
