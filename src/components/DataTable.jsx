@@ -5,10 +5,12 @@ import { dateShort } from '../lib/time.js';
 /** 固定行高（与 styles.css 里 tbody td 的 height 保持一致）：虚拟滚动按它换算滚动位置 */
 const ROW_H = 46;
 const OVERSCAN = 8;
+/** 表格滚动容器高度（表头 + 7 行，与 styles.css 的 .table-scroll max-height 一致）；量不到时用它兜底 */
+const BOX_H = 370;
 
 function computeWin(scrollTop, height, total) {
   const start = Math.max(0, Math.floor(scrollTop / ROW_H) - OVERSCAN);
-  const span = Math.ceil((height || 620) / ROW_H) + OVERSCAN * 2;
+  const span = Math.ceil((height || BOX_H) / ROW_H) + OVERSCAN * 2;
   const end = Math.min(total, start + span);
   return { start, end };
 }
@@ -25,7 +27,7 @@ function DataTable({ days }) {
   const firstKey = `${days[0].y}-${days[0].m}-${days[0].d}`;
   const total = days.length;
   const todayIdx = Math.max(0, days.findIndex((d) => d.isToday));
-  const [win, setWin] = useState(() => computeWin(Math.max(0, todayIdx * ROW_H - 100), 620, total));
+  const [win, setWin] = useState(() => computeWin(Math.max(0, todayIdx * ROW_H - 100), BOX_H, total));
   const rafRef = useRef(0);
 
   // 表头高度与容器高度只量一次：拖动滑块时范围每帧都在变，effect 里再读几何会强制同步布局
@@ -36,17 +38,19 @@ function DataTable({ days }) {
     if (!sc) return;
     const head = sc.querySelector('thead');
     headHRef.current = head ? head.getBoundingClientRect().height : 46;
-    boxHRef.current = sc.clientHeight || 620;
+    boxHRef.current = sc.clientHeight || BOX_H;
   }, []);
 
-  // 切换范围 / 跨日：把今天滚到可视区靠上，并同步渲染窗口（在绘制前完成，避免闪动）
+  // 切换范围 / 跨日：把今天行滚到可视区第 2 行（与行高对齐，避免上下各露半行），并同步渲染窗口
   useLayoutEffect(() => {
     const sc = scrollRef.current;
     if (!sc) return;
     const headH = headHRef.current || 46;
-    const next = Math.max(0, todayIdx * ROW_H - headH - 56);
+    const boxH = boxHRef.current || BOX_H;
+    const maxS = Math.max(0, total * ROW_H + headH - boxH);
+    const next = Math.min(Math.max(0, (todayIdx - 1) * ROW_H), maxS);
     sc.scrollTop = next;
-    setWin(computeWin(next, boxHRef.current || sc.clientHeight || 620, total));
+    setWin(computeWin(next, boxH, total));
   }, [firstKey, todayIdx, total]);
 
   useEffect(

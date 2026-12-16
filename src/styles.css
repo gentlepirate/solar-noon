@@ -1208,7 +1208,8 @@ a {
 }
 
 .table-scroll {
-  max-height: 620px;
+  /* 表头（约 48.5）+ 7 行数据（7 × 46 = 322）：刚好露出 7 行，其余滚动看 */
+  max-height: 371px;
   overflow: auto;
 }
 

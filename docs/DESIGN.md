@@ -86,7 +86,7 @@ App
 每段内容：
 - 曲线用 `monotonePath`（单调三次 Hermite 插值，不会过冲）。已发生（含今天）画 `.band-line.tone-*` 实线 + 淡面积渐变（`#band-area-rise|noon|set`，stop 用 inline style 传 CSS 变量）；未来段加 `.band-line-future`（`stroke-dasharray: 1 7`、opacity 0.62）。
 - 今天：一条 `.today-vline` 从第一段画到第三段底部 + 顶部「今天」标签（`.today-tag`）+ 每段今天圆点（`.band-today-halo` / `.band-today-dot`）；横轴今天日期用 `.x-label.is-today` 标强调色。
-- 最早 / 最晚：每段各标一次全局极值（`.band-dot` + `.point-label`，正午到秒、日出日落到分），**并带日期**：`最早 07:32 · 11/18`，长窗口为 `最早 04:11 · 26/6/15`。标签按极值所在位置决定上方 / 下方；宽度按 `textWidthPx` 估算，贴边时把 `textAnchor` 改成 start / end 并向内夹住，避免出界。
+- 极值标注：每段各标一次全局极值（`.band-dot` + `.point-label`，正午到秒、日出日落到分），**并带日期**：`07:32 · 11/18`，长窗口为 `04:11 · 26/6/15`；按用户要求不写「最早 / 最晚」字样，最低点（min）标签放下方、最高点（max）标签放上方；宽度按 `textWidthPx` 估算，贴边时把 `textAnchor` 改成 start / end 并向内夹住，避免出界。
 - 局部极值（逐年最早 / 最晚）：`findLocalExtrema(series, { window: 30 })` 找内部局部极小 / 极大（含 null 空洞处理，严格极值），用 `.point-label.is-local`（11px、`--ink-3`）+ `.band-dot.is-local`（r 2.2、细描边）标出；候选排序为「全局极值优先，其次按日期」，逐个做外框碰撞检测（`overlapBox`，含 y 区间，min 在下 / max 在上互不冲突），碰撞就丢弃局部标签。390 / 320 宽下通常只剩全局 2 个标签，避免叠字。
 - 拖动降采样：滑块输入时 `RangeBar` 触发 `onDragChange(true)`，`TrendSection` 把 `coarse=true` 传给图表并经 `startTransition` 调度；`SolarBandsChart` 用 `sampleIndices(n, { maxPoints: 800, keep: todayIdx })` 抽稀路径（十年档 3653 点 → 约 730 点，`d` 长度约 83 KB → 14 KB，保留首尾与今天），停手 160 ms 后恢复全精度。坐标轴、极值标签与浮层仍用完整 `days`。图表外层是 `React.memo`，拖动时滑块本地位置变化不会重画图。
 - 今天之后的整块区域铺 `.future-zone` 淡底（横跨三段）。

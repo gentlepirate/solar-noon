@@ -280,7 +280,8 @@ function SolarBandsChart({ days, coarse = false }) {
                   let ty = y + (below ? 17 : -9);
                   if (below && ty > b.base - 3) ty = y - 9;
                   if (!below && ty < b.plotTop + 10) ty = y + 17;
-                  const text = `${below ? '最早' : '最晚'} ${fmtOf(b, ex.v)} · ${extDate(days[ex.i])}`;
+                  // 只显示「时刻 · 日期」，不再写「最早 / 最晚」（最低点标签在下方、最高点在上方）
+                  const text = `${fmtOf(b, ex.v)} · ${extDate(days[ex.i])}`;
                   // 按标签估算宽度贴近边界时向内对齐，避免文字出界
                   const tw = textWidthPx(text);
                   const plotRight = M.left + iw;
