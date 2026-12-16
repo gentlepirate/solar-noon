@@ -1,10 +1,10 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import {
+  commonBandScales,
   filterTickLabels,
   findLocalExtrema,
   monthStartIndices,
   monotonePath,
-  niceScale,
   pickXTicks,
   sampleIndices,
 } from '../lib/chart.js';
@@ -16,7 +16,8 @@ import { useElementWidth } from '../lib/useElementWidth.js';
 /**
  * 合并走势图：日出、真太阳正午、日落三条曲线画在「一张图」里，但纵轴只保留三段
  * 各自的时刻窗口（从下到上按时间顺序：日出 → 真太阳正午 → 日落，三段等高）：
- *  - 每段用 niceScale 按自己的数据范围自动放大刻度，几十秒的变化也看得出来；
+ *  - 三段共用同一把纵轴比例尺（commonBandScales：跨度与刻度步长完全相同），
+ *    同样的分钟数在三段里对应同样高度，可以直接比较起伏幅度；
  *  - 段与段之间画虚线 + 断轴符号，表示中间的时段被压缩省略（不按时间比例）；
  *  - 横轴共用日期，今天居中并用一条竖线贯穿三段；
  *  - 已发生部分实线 + 面积，今天之后用虚线点 + 淡色（天文推算）；
@@ -92,7 +93,7 @@ function SolarBandsChart({ days, coarse = false }) {
   // 拖动期间按步长抽稀（保留首尾与今天），松手后再按全精度重画；坐标轴、极值标签仍用完整数据。
   const sampleIdx = coarse ? sampleIndices(n, { maxPoints: COARSE_POINTS, keep: todayIdx }) : null;
 
-  // 三段几何位置
+  // 三段几何位置 + 数据点（先算出每段的数据范围）
   let cursor = M.top;
   const bands = BANDS.map((cfg) => {
     const top = cursor;
@@ -101,31 +102,26 @@ function SolarBandsChart({ days, coarse = false }) {
     cursor = base + gap;
 
     const pts = [];
-    const vals = [];
+    let minV = Infinity;
+    let maxV = -Infinity;
     days.forEach((d, i) => {
       const v = d[cfg.field];
       if (v != null) {
         pts.push({ i, v });
-        vals.push(v);
+        if (v < minV) minV = v;
+        if (v > maxV) maxV = v;
       }
     });
+    return { ...cfg, top, plotTop, base, pts, minV, maxV };
+  });
 
-    let scale = null;
-    if (pts.length >= 2) {
-      const minV = Math.min(...vals);
-      const maxV = Math.max(...vals);
-      const pad = Math.max(compact ? 0.5 : 0.8, (maxV - minV) * 0.04);
-      scale = {
-        minV,
-        maxV,
-        ...niceScale(minV, maxV, {
-          pad,
-          target: compact ? 2.1 : 2.9,
-          candidates: [1, 2, 5, 10, 15, 20, 30, 60, 120],
-        }),
-      };
-    }
-    return { ...cfg, top, plotTop, base, pts, scale };
+  // 三段共用同一把纵轴尺子（跨度与刻度步长相同）：同样的分钟数在三段里对应同样高度
+  const scaleList = commonBandScales(
+    bands.map((b) => (b.pts.length >= 2 ? { min: b.minV, max: b.maxV } : null)),
+    { padMin: compact ? 0.5 : 0.8, target: compact ? 2.1 : 2.9 },
+  );
+  bands.forEach((b, i) => {
+    b.scale = b.pts.length >= 2 ? { minV: b.minV, maxV: b.maxV, ...scaleList[i] } : null;
   });
 
   const X = (i) => M.left + (i / last) * iw;
@@ -198,7 +194,7 @@ function SolarBandsChart({ days, coarse = false }) {
             width={W}
             height={H}
             role="img"
-            aria-label="每天的日出、真太阳正午、日落三个钟表时刻走势图：纵轴分三段各自放大，段间时段已压缩省略；今天之后为天文推算"
+            aria-label="每天的日出、真太阳正午、日落三个钟表时刻走势图：纵轴分三段、三段共用同一把比例尺，段间时段已压缩省略；今天之后为天文推算"
             onPointerMove={handleMove}
             onPointerDown={handleMove}
             onClick={handleMove}

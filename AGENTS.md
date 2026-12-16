@@ -5,7 +5,7 @@
 ## 1. 这是什么
 
 React 19 + Vite 8 的单页应用（`type: module`，无后端、无图表库；天文计算全部在浏览器本地完成）。
-输入：**地点 + 当前时间 + 时间范围**；输出：以今天为中心、前后各 N 天（14 个预设 `3 天 / 1 周 / 2 周 / 4 周 / 1 个月 / 2 个月 / 3 个月 / 4 个月 / 6 个月 / 9 个月 / 1 年 / 2 年 / 3 年 / 5 年`，或用对数滑块在前后 3 天–1826 天间连续选；默认 4 周 = 57 天，最长 3653 天 ≈ 十年）每天的日出、真太阳正午、日落钟表时刻，以及一张「三段纵轴各自放大」的合并走势图、逐日表、原理说明。今天之后与过去用同一套 NOAA 方程组推算（天文外推，不是天气预报）。外部请求只有定位：PC 版一律用 IP 定位（ipwho.is → geojs.io），手机版浏览器定位不可用时才用 IP 兜底（见 §5.9）。
+输入：**地点 + 当前时间 + 时间范围**；输出：以今天为中心、前后各 N 天（14 个预设 `3 天 / 1 周 / 2 周 / 4 周 / 1 个月 / 2 个月 / 3 个月 / 4 个月 / 6 个月 / 9 个月 / 1 年 / 2 年 / 3 年 / 5 年`，或用对数滑块在前后 3 天–1826 天间连续选；默认 4 周 = 57 天，最长 3653 天 ≈ 十年）每天的日出、真太阳正午、日落钟表时刻，以及一张「三段共用同一把纵轴比例尺」的合并走势图、逐日表、原理说明。今天之后与过去用同一套 NOAA 方程组推算（天文外推，不是天气预报）。外部请求只有定位：PC 版一律用 IP 定位（ipwho.is → geojs.io），手机版浏览器定位不可用时才用 IP 兜底（见 §5.9）。
 
 ## 2. 常用命令
 
@@ -27,7 +27,8 @@ src/lib/                    纯函数层（无 React、无 DOM，全部有单元
   astro.js                  太阳位置、均时差、正午、日出日落（唯一的天文计算入口）
   time.js                   IANA 时区 ↔ 日期/偏移、lastNDates / rangeAround、星期、日期文案
   format.js                 HH:MM:SS / 时长 / 早于或晚于 12:00 的偏差文案 / 经纬度格式化
-  chart.js                  monotonePath、niceStep、niceScale（纵轴取整）、
+  chart.js                  monotonePath、sampleIndices（拖动抽稀）、niceStep、niceScale（单段纵轴取整）、
+                            commonBandScales（三段共用同一把纵轴比例尺）、
                             pickXTicks（横轴刻度）、filterTickLabels（按标签宽度过滤碰撞）、
                             findLocalExtrema（局部极值）、monthStartIndices（每月 1 日下标）
   range.js                  时间范围档位 RANGE_PRESETS（3 天 … 5 年）、DEFAULT_RANGE_ID、getPreset、
@@ -128,7 +129,7 @@ Hero / TrendSection / 03 区块（RangeBar + DataTable）/ Theory 只消费上�
    - 点「重新定位」= `requestLocate({ force: true })`：强制跳过 IP 缓存重新请求；`locating` 状态文案为「正在获取定位…」；
    - 任何分支都不能抛异常；文案（顶栏「本地计算 · 定位时联网」、页脚第 6 条）必须与上述行为一致。
 10. **图表（`SolarBandsChart` 是唯一的图）**：`viewBox` 宽度 = 容器实测像素宽（`useElementWidth`），1 SVG 单位 = 1 CSS px，字号 12px 左右。容器宽度 < 560 时走 compact 分支。
-    - **三段纵轴**：`BANDS` 常量定义顺序（日出 → 真太阳正午 → 日落）与字段，三段**等高**（desktop `bh=112` / compact `88`），段间 `gap` 里画虚线 `.band-sep` + 双斜线 `.band-break`，表示中间时段被压缩省略。段内刻度用 `niceScale` 按**各自数据范围**放大；段名与色标已去掉（由上方的图例给出），每段顶部只保留（桌面端）右侧的纵轴范围（`纵轴 06:30 – 07:30`）。
+    - **三段纵轴**：`BANDS` 常量定义顺序（日出 → 真太阳正午 → 日落）与字段，三段**等高**（desktop `bh=112` / compact `88`），段间 `gap` 里画虚线 `.band-sep` + 双斜线 `.band-break`，表示中间时段被压缩省略。三段共用同一把纵轴比例尺（`commonBandScales`）：所有有效段的跨度（`yMax − yMin`）与刻度步长**完全相同**，各段数据居中放进自己的窗口，所以同样的分钟数在三段里对应同样高度；某个窗口放不下就 `nSteps + 1` 加一个步长，仍放不下才堆底对齐。比例尺只由 ≥2 个有效点的段参与（极昼 / 极夜段为 `null`，显示占位说明）；段名与色标已去掉（由上方的图例给出），每段顶部只保留（桌面端）右侧的纵轴范围（`纵轴 06:30 – 07:30`）。
     - **不要**把三段并回一根连续时间轴，也不要在段间画真实比例间隔——这是用户明确要求的效果（和旧版两张小图 / 一张 06:00–17:00 大轴的方案不同）。
     - **横轴刻度**统一用 `pickXTicks(n, iw, todayIdx, preferred)`：`preferred` 为 `null` 时每 7 天 + 首尾；`isLongRange(n)`（≥120 天）时传 `monthStartIndices(days)`（每月 1 日）作主题刻度。候选放不下时按 50px/标签精简，并**尽量保留 todayIdx**。之后再过一遍 `filterTickLabels(baseTicks, labelBox, { keep: [todayIdx] })`：按标签实际估算宽度（`textWidthPx`，首尾分别 start/end 对齐）过滤碰撞，首尾与今天一定保留（窄屏 + 两年窗口下 8 字符日期标签靠它减到 3 个）。**不要**在组件里另写固定间隔。
     - **不要**在 CSS 里给 `.x-label` 写 `text-anchor` —— CSS 会覆盖 SVG 的 `text-anchor` 属性，导致首尾标签被裁切（踩过的坑）。
@@ -154,6 +155,7 @@ Hero / TrendSection / 03 区块（RangeBar + DataTable）/ Theory 只消费上�
 | 定位阈值 | `cities.js` 的 `NEAR_CITY_KM` | 同步改 `geoStatus.test.js` 的边界用例（geo 与 ip 两种来源都用到它） |
 | 配色 / 字体 / 圆角 | `styles.css` 顶部变量 + 对应规则 | 浅色与深色两套都要看一眼截图；不要写死颜色进组件 |
 | 合并图的段高 / 边距 / 段数 | `SolarBandsChart.jsx` 顶部的 `BANDS`、`M`、`bh`、`titleH`、`gap` | `H` 由这些量算出来；改完检查 1440 / 390 / 320 三档；三段等高是用户确认过的选择 |
+| 三段纵轴比例尺 | `chart.js` 的 `commonBandScales`（`padMin` / `target` / `candidates`）；`SolarBandsChart` 传 `{ padMin: compact ? 0.5 : 0.8, target: compact ? 2.1 : 2.9 }` | 三段必须保持**同跨度、同步长**（用户明确要求）；改完同步 `chart.test.js`、DESIGN.md、ASTRONOMY.md 与 `docs/screenshots` |
 | 横轴刻度密度 | `chart.js` 的 `MIN_GAP`、`pickXTicks` 或 `filterTickLabels` | 同步改 `chart.test.js`（里面写死了各宽度的期望刻度） |
 | 算法 / 精度 | `astro.js` | 必须同步 `astro.test.js` 基准值，并在 `docs/ASTRONOMY.md` 的验证表更新记录；独立参考值容差（15 s / 60 s）不能放宽 |
 | 地点状态文案 | `geoStatus.js` | 有 7 个用例的测试；徽标文字在 `SRC_LABEL`（含 `ip: 'IP 推测'`）；新增来源记得补 `.src-badge.src-*` 样式 |
@@ -162,7 +164,7 @@ Hero / TrendSection / 03 区块（RangeBar + DataTable）/ Theory 只消费上�
 
 ## 7. 测试
 
-- 8 个测试文件、92 个用例，全部针对 `src/lib` 纯函数：astro(13) / time(12) / format(10) / chart(29) / range(7) / cities(6) / geoStatus(8) / ipGeo(7) —— 数量以 `npm test` 输出为准，新增测试请更新本段和 README。
+- 8 个测试文件、96 个用例，全部针对 `src/lib` 纯函数：astro(13) / time(12) / format(10) / chart(33) / range(7) / cities(6) / geoStatus(8) / ipGeo(7) —— 数量以 `npm test` 输出为准，新增测试请更新本段和 README。
 - 两类断言：
   1. 独立参考值（`astro.test.js`「独立参考值对照」）：与 sunrise-sunset.org 的 UTC 时刻比较，正午容差 15 秒、日出日落 60 秒。改算法时这组不能放宽。
   2. 自身基准值回归（沈阳 2026-12-16 的 noonLocal/eqTime/decl/日出日落）。算法有意改变时按新结果更新，并在 `docs/ASTRONOMY.md` 记录。

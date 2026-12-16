@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  commonBandScales,
   filterTickLabels,
   findLocalExtrema,
   monthStartIndices,
@@ -10,6 +11,66 @@ import {
   sampleIndices,
 } from './chart.js';
 import { rangeAround } from './time.js';
+
+describe('commonBandScales', () => {
+  it('4 周档：三段共用 45 分钟跨度 / 15 分钟刻度，数据都落在窗口内', () => {
+    const ranges = [
+      { min: 399, max: 434 }, // 日出 06:39–07:14
+      { min: 691, max: 715 }, // 正午 11:31–11:55
+      { min: 975, max: 997 }, // 日落 16:15–16:37
+    ];
+    const out = commonBandScales(ranges);
+    expect(out.map((s) => s.yMax - s.yMin)).toEqual([45, 45, 45]);
+    expect(out.map((s) => s.step)).toEqual([15, 15, 15]);
+    expect(out.map((s) => s.ticks.length)).toEqual([4, 4, 4]);
+    expect(out.map((s) => [s.yMin, s.yMax])).toEqual([
+      [390, 435], // 06:30–07:15
+      [675, 720], // 11:15–12:00
+      [960, 1005], // 16:00–16:45
+    ]);
+    out.forEach((s, i) => {
+      expect(s.yMin).toBeLessThanOrEqual(ranges[i].min);
+      expect(s.yMax).toBeGreaterThanOrEqual(ranges[i].max);
+    });
+  });
+
+  it('1 年档：三段都是 240 分钟（4 小时）跨度 / 120 分钟刻度', () => {
+    const ranges = [
+      { min: 251, max: 434 }, // 日出 04:11–07:14
+      { min: 689, max: 720 }, // 正午 11:29–12:00
+      { min: 975, max: 1165 }, // 日落 16:15–19:25
+    ];
+    const out = commonBandScales(ranges);
+    expect(out.map((s) => s.step)).toEqual([120, 120, 120]);
+    expect(out.map((s) => s.yMax - s.yMin)).toEqual([240, 240, 240]);
+    expect(out.map((s) => [s.yMin, s.yMax])).toEqual([
+      [240, 480], // 04:00–08:00
+      [600, 840], // 10:00–14:00
+      [960, 1200], // 16:00–20:00
+    ]);
+  });
+
+  it('对齐不进 45 分钟窗口时自动多给一个步长（60 分钟），三段仍然等跨度', () => {
+    const out = commonBandScales([
+      { min: 405, max: 440 }, // 06:45–07:20
+      { min: 691, max: 715 },
+      { min: 975, max: 997 },
+    ]);
+    expect(out.map((s) => s.step)).toEqual([15, 15, 15]);
+    expect(out.map((s) => s.yMax - s.yMin)).toEqual([60, 60, 60]);
+    expect(out.every((s) => s.ticks.length === 5)).toBe(true);
+  });
+
+  it('某段没有数据（null）时输出 null，其余段照常共用尺子；全空则全 null', () => {
+    const part = commonBandScales([null, { min: 691, max: 715 }, null]);
+    expect(part[0]).toBeNull();
+    expect(part[2]).toBeNull();
+    expect(part[1]).not.toBeNull();
+    expect(part[1].yMin).toBeLessThanOrEqual(691);
+    expect(part[1].yMax).toBeGreaterThanOrEqual(715);
+    expect(commonBandScales([null, null, null])).toEqual([null, null, null]);
+  });
+});
 
 describe('sampleIndices', () => {
   it('点数不超过上限时返回 null（全量绘制）', () => {

@@ -233,3 +233,69 @@ export function niceScale(minV, maxV, { pad = 0.9, target = 4.2, candidates = [1
   for (let v = yMin; v <= yMax + 1e-6; v += step) ticks.push(v);
   return { yMin, yMax, step, ticks };
 }
+
+/**
+ * 多段数据共用同一把纵轴尺子：所有段跨度（yMax − yMin）与刻度步长完全相同，
+ * 这样「同样的分钟数」在每段里对应同样的像素高度，可以直接比较起伏幅度。
+ * 每段各自把自己数据居中放进窗口（上下至少留 pad/2 空白），起点对齐到 step 的整数倍。
+ * @param {({min:number, max:number}|null)[]} ranges 每段数据范围；null 表示该段没有可比数据
+ * @param {{padMin?:number, target?:number, candidates?:number[]}} opts
+ * @returns {({yMin:number, yMax:number, step:number, ticks:number[]}|null)[]} 与输入同序
+ */
+export function commonBandScales(ranges, { padMin = 0.8, target = 2.9, candidates = [1, 2, 5, 10, 15, 20, 30, 60, 120] } = {}) {
+  const out = ranges.map(() => null);
+  const idx = [];
+  let spread = 0;
+  ranges.forEach((r, i) => {
+    if (r && Number.isFinite(r.min) && Number.isFinite(r.max)) {
+      idx.push(i);
+      spread = Math.max(spread, r.max - r.min);
+    }
+  });
+  if (!idx.length) return out;
+
+  const pad = Math.max(padMin, spread * 0.04);
+  const margin = pad * 0.5;
+  const step = niceStep(spread + pad * 2, target, candidates);
+  let nSteps = Math.max(1, Math.ceil((spread + pad * 2) / step));
+
+  // 找最小跨度，使每段都能把数据居中放进一个起点为 step 整数倍的窗口（两头各留 ≥ margin）
+  let span = nSteps * step;
+  let picks = null;
+  for (let tries = 0; tries < 4; tries += 1) {
+    const cand = [];
+    let fits = true;
+    for (const i of idx) {
+      const { min, max } = ranges[i];
+      const lo = max + margin - span; // yMin 下界（保证顶部留白）
+      const hi = min - margin; // yMin 上界（保证底部留白）
+      const kLow = Math.ceil((lo - 1e-9) / step);
+      const kHigh = Math.floor((hi + 1e-9) / step);
+      if (kLow > kHigh) {
+        fits = false;
+        break;
+      }
+      const kMid = Math.round(((min + max) / 2 - span / 2) / step);
+      cand.push([i, Math.min(kHigh, Math.max(kLow, kMid))]);
+    }
+    if (fits) {
+      picks = cand;
+      break;
+    }
+    nSteps += 1;
+    span = nSteps * step;
+  }
+  if (!picks) {
+    // 兜底：底部对齐（一定放得下，只是上下留白不居中）
+    picks = idx.map((i) => [i, Math.floor((ranges[i].min - pad) / step)]);
+  }
+
+  for (const [i, k] of picks) {
+    const yMin = k * step;
+    const yMax = yMin + span;
+    const ticks = [];
+    for (let v = yMin; v <= yMax + 1e-6; v += step) ticks.push(v);
+    out[i] = { yMin, yMax, step, ticks };
+  }
+  return out;
+}
