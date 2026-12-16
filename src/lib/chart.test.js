@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  bandScales,
   commonBandScales,
   filterTickLabels,
   findLocalExtrema,
@@ -304,6 +305,39 @@ describe('filterTickLabels', () => {
     // 每两个相邻都重叠：只剩首尾 + keep 里的 4
     expect(filterTickLabels(ticks, boxOf, { keep: [4] })).toEqual([0, 4, 8]);
     expect(filterTickLabels(ticks, boxOf)).toEqual([0, 8]);
+  });
+});
+
+describe('bandScales', () => {
+  const ranges = [
+    { min: 399, max: 434 }, // 日出 06:39–07:14
+    { min: 691, max: 715 }, // 正午 11:31–11:55
+    { min: 975, max: 997 }, // 日落 16:15–16:37
+  ];
+
+  it('默认（同比例尺）与 commonBandScales 结果一致', () => {
+    expect(bandScales(ranges)).toEqual(commonBandScales(ranges));
+  });
+
+  it("'individual'：每段按自己的数据范围取整（恢复旧版各自放大）", () => {
+    const out = bandScales(ranges, { mode: 'individual' });
+    expect(out.map((s) => s.step)).toEqual([15, 10, 10]);
+    expect(out.map((s) => s.yMax - s.yMin)).toEqual([60, 30, 30]);
+    expect(out.map((s) => [s.yMin, s.yMax])).toEqual([
+      [390, 450], // 06:30–07:30
+      [690, 720], // 11:30–12:00
+      [970, 1000], // 16:10–16:40
+    ]);
+    out.forEach((s, i) => {
+      expect(s.yMin).toBeLessThanOrEqual(ranges[i].min);
+      expect(s.yMax).toBeGreaterThanOrEqual(ranges[i].max);
+    });
+  });
+
+  it('两种模式都会跳过没有数据的段（null）', () => {
+    const rs = [{ min: 400, max: 430 }, null, { min: 975, max: 1000 }];
+    expect(bandScales(rs, { mode: 'individual' }).map((s) => !!s)).toEqual([true, false, true]);
+    expect(bandScales(rs, { mode: 'unified' }).map((s) => !!s)).toEqual([true, false, true]);
   });
 });
 

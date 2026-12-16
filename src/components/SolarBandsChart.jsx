@@ -1,6 +1,6 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import {
-  commonBandScales,
+  bandScales,
   filterTickLabels,
   findLocalExtrema,
   monthStartIndices,
@@ -16,15 +16,17 @@ import { useElementWidth } from '../lib/useElementWidth.js';
 /**
  * 合并走势图：日出、真太阳正午、日落三条曲线画在「一张图」里，但纵轴只保留三段
  * 各自的时刻窗口（从下到上按时间顺序：日出 → 真太阳正午 → 日落，三段等高）：
- *  - 三段共用同一把纵轴比例尺（commonBandScales：跨度与刻度步长完全相同），
- *    同样的分钟数在三段里对应同样高度，可以直接比较起伏幅度；
+ *  - 纵轴比例尺有两种模式（unified）：
+ *      true  = 三段共用同一把尺子（bandScales 的 unified：跨度与刻度步长完全相同），
+ *              同样的分钟数在三段里对应同样高度，可以直接比较起伏幅度（默认）；
+ *      false = 每段按自己的数据范围单独取整放大（bandScales 的 individual，旧版行为）；
  *  - 段与段之间画虚线 + 断轴符号，表示中间的时段被压缩省略（不按时间比例）；
  *  - 横轴共用日期，今天居中并用一条竖线贯穿三段；
  *  - 已发生部分实线 + 面积，今天之后用虚线点 + 淡色（天文推算）；
  *  - 每段各自标最早 / 最晚；悬停或轻触任意一天，浮层一次列出当天三个时刻。
  *
  * props：days —— 升序的窗口数组，每项含 sunriseLocal / noonLocal / sunsetLocal（极昼极夜时为 null）
- * 以及 isToday / isFuture（由 App 注入）。
+ * 以及 isToday / isFuture（由 App 注入）；coarse —— 拖动滑块时抽稀路径；unified —— 纵轴是否同比例尺。
  */
 const BANDS = [
   { field: 'sunriseLocal', label: '日出', tone: 'rise', empty: '极昼 / 极夜期间没有日出时刻' },
@@ -47,7 +49,7 @@ function textWidthPx(str) {
 /** 拖动滑块时（coarse=true）大窗口的采样上限：超过就隔几天下一个点，松手后恢复全精度 */
 const COARSE_POINTS = 800;
 
-function SolarBandsChart({ days, coarse = false }) {
+function SolarBandsChart({ days, coarse = false, unified = true }) {
   const [hostRef, width] = useElementWidth();
   const [hover, setHover] = useState(null);
   const svgRef = useRef(null);
@@ -115,10 +117,14 @@ function SolarBandsChart({ days, coarse = false }) {
     return { ...cfg, top, plotTop, base, pts, minV, maxV };
   });
 
-  // 三段共用同一把纵轴尺子（跨度与刻度步长相同）：同样的分钟数在三段里对应同样高度
-  const scaleList = commonBandScales(
+  // 纵向比例尺：unified 时三段共用同一把尺子（同跨度、同步长）；关掉后每段各自放大（旧版行为）
+  const scaleList = bandScales(
     bands.map((b) => (b.pts.length >= 2 ? { min: b.minV, max: b.maxV } : null)),
-    { padMin: compact ? 0.5 : 0.8, target: compact ? 2.1 : 2.9 },
+    {
+      mode: unified ? 'unified' : 'individual',
+      padMin: compact ? 0.5 : 0.8,
+      target: compact ? 2.1 : 2.9,
+    },
   );
   bands.forEach((b, i) => {
     b.scale = b.pts.length >= 2 ? { minV: b.minV, maxV: b.maxV, ...scaleList[i] } : null;
@@ -194,7 +200,11 @@ function SolarBandsChart({ days, coarse = false }) {
             width={W}
             height={H}
             role="img"
-            aria-label="每天的日出、真太阳正午、日落三个钟表时刻走势图：纵轴分三段、三段共用同一把比例尺，段间时段已压缩省略；今天之后为天文推算"
+            aria-label={
+              unified
+                ? '每天的日出、真太阳正午、日落三个钟表时刻走势图：纵轴分三段、三段共用同一把比例尺，段间时段已压缩省略；今天之后为天文推算'
+                : '每天的日出、真太阳正午、日落三个钟表时刻走势图：纵轴分三段、每段各自放大，段间时段已压缩省略；今天之后为天文推算'
+            }
             onPointerMove={handleMove}
             onPointerDown={handleMove}
             onClick={handleMove}

@@ -33,6 +33,7 @@ const CITY_KEY = 'solar-noon-city-v1';
 const THEME_KEY = 'solar-noon-theme-v1';
 const RANGE_KEY = 'solar-noon-range-v1';
 const TABLE_RANGE_KEY = 'solar-noon-table-range-v1';
+const SCALE_KEY = 'solar-noon-band-scale-v1';
 const LOC_KEY = 'solar-noon-loc-v1';
 const LOC_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -49,6 +50,15 @@ function saveRange(next, key = RANGE_KEY) {
     localStorage.setItem(key, encodeSavedRange(next));
   } catch {
     /* ignore */
+  }
+}
+
+/** 合并图纵轴比例尺：'unified'（三段同比例尺，默认）| 'individual'（各段各自放大） */
+function readScaleMode() {
+  try {
+    return localStorage.getItem(SCALE_KEY) === 'individual' ? 'individual' : 'unified';
+  } catch {
+    return 'unified';
   }
 }
 
@@ -163,6 +173,7 @@ export default function App() {
   const [geoStatus, setGeoStatus] = useState(boot.geoStatus);
   const [range, setRange] = useState(readSavedRange);
   const [tableRange, setTableRange] = useState(() => readSavedRange(TABLE_RANGE_KEY));
+  const [scaleMode, setScaleMode] = useState(readScaleMode);
   const [now, setNow] = useState(() => new Date());
   const ipTask = useRef(null);
 
@@ -299,6 +310,17 @@ export default function App() {
 
   const toggleTheme = useCallback(() => setTheme((t) => (t === 'light' ? 'dark' : 'light')), []);
 
+  /** 合并图纵轴比例尺模式：三段同比例尺 ↔ 各自放大（记住选择） */
+  const changeScaleMode = useCallback((mode) => {
+    const next = mode === 'individual' ? 'individual' : 'unified';
+    setScaleMode(next);
+    try {
+      localStorage.setItem(SCALE_KEY, next);
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
   const changePreset = useCallback((id) => {
     if (!RANGE_PRESETS.some((p) => p.id === id)) return;
     const p = getPreset(id);
@@ -425,6 +447,8 @@ export default function App() {
           presetId={presetId}
           onPresetChange={changePreset}
           onSideDaysChange={changeSideDays}
+          scaleMode={scaleMode}
+          onScaleModeChange={changeScaleMode}
         />
 
         <section className="section" id="table">
@@ -461,7 +485,7 @@ export default function App() {
             </li>
             <li>
               走势图与逐日数据各自有一组时间范围（14 个预设 3 天 … 5 年 + 对数滑块，最长前后各 5 年 = 3653 天 ≈ 十年），互不影响、分别记住；都以今天为中心，窗口每天自动滚动。走势窗口当前为前后各 {before} 天（{days.length} 天，{dateSpan(days[0], lastDay, days.length)}
-              ），超过一年时会同时标出逐年的局部最早 / 最晚。今天之后是用同一套公式做的天文推算，不是天气预报。
+              ），超过一年时会同时标出逐年的局部最早 / 最晚。合并图三段的纵轴可在卡片右上角切换「同比例尺」（三段共用一把尺子，同样的分钟数对应同样高度）与「各自放大」（每段单独取刻度），选择会记住。今天之后是用同一套公式做的天文推算，不是天气预报。
             </li>
             <li>
               天文计算全部在浏览器本地完成。定位会联网：PC 版一律用 IP 定位服务（ipwho.is / geojs.io）推测城市级位置；手机版先请求浏览器定位，不可用时再按 IP 推测。结果缓存在本地（IP 位置 12 小时、最近一次定位 7 天），失败时保持手动选择的城市或回退默认地点沈阳。

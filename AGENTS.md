@@ -28,7 +28,7 @@ src/lib/                    纯函数层（无 React、无 DOM，全部有单元
   time.js                   IANA 时区 ↔ 日期/偏移、lastNDates / rangeAround、星期、日期文案
   format.js                 HH:MM:SS / 时长 / 早于或晚于 12:00 的偏差文案 / 经纬度格式化
   chart.js                  monotonePath、sampleIndices（拖动抽稀）、niceStep、niceScale（单段纵轴取整）、
-                            commonBandScales（三段共用同一把纵轴比例尺）、
+                            commonBandScales（三段共用同一把纵轴比例尺）、bandScales（同比例尺 / 各自放大切换）、
                             pickXTicks（横轴刻度）、filterTickLabels（按标签宽度过滤碰撞）、
                             findLocalExtrema（局部极值）、monthStartIndices（每月 1 日下标）
   range.js                  时间范围档位 RANGE_PRESETS（3 天 … 5 年）、DEFAULT_RANGE_ID、getPreset、
@@ -52,11 +52,11 @@ App
 ├─ Topbar(theme, onToggleTheme)
 ├─ LocationBar(location, geoStatus, tzOffset, onChooseCity, onLocate)
 ├─ Hero(location, today, weekday, todayData, yesterdayData, tomorrowData, nowParts, tstSec)
-├─ TrendSection(days, sideDays, presetId, onPresetChange, onSideDaysChange)
+├─ TrendSection(days, sideDays, presetId, onPresetChange, onSideDaysChange, scaleMode, onScaleModeChange)
 │  ├─ SectionHead
 │  ├─ RangeBar(sideDays, presetId, onPresetChange, onSideDaysChange, onDragChange)
 │  │     ← 第一行 14 个档位按钮（aria-pressed 标当前档）+ 第二行对数滑块（位置 0–10000 ↔ 3…1826 天）；本区块独立
-│  └─ SolarBandsChart(days, coarse)        ← 唯一的一张走势图：三段纵轴（日出 / 正午 / 日落）
+│  └─ SolarBandsChart(days, coarse, unified)        ← 唯一的一张走势图：三段纵轴（日出 / 正午 / 日落）
 ├─ section#table → SectionHead(no, title, meta) + RangeBar(表格自己的一套，无 onDragChange) + DataTable(tableDays)
 ├─ section#theory → SectionHead + Theory(location, days, todayData)
 └─ footer（计算说明）
@@ -119,7 +119,7 @@ Hero / TrendSection / 03 区块（RangeBar + DataTable）/ Theory 只消费上�
 5. **公式同源**：`Hero` 的拆解（经度项 `off − 4×lon`、均时差项 `−eqTime`）与 `Theory` 卡片 D 必须和 `solarDay` 一致；改一处要同步另一处与测试。
 6. **颜色只写在 CSS 变量里**：`styles.css` 顶部 `:root` 与 `:root[data-theme='dark']` 两套。SVG 通过 className 取变量（三段的 `--tone` 在 CSS 里映射到 `--sunrise` / `--accent` / `--sunset`）；渐变 stop 用 `style={{ stopColor: 'var(--sunrise)' }}`（不要写在 SVG 属性字符串里）。
 7. **主题**写在 `<html data-theme="light|dark">`；`index.html` 内联脚本首帧前读 localStorage。
-8. **localStorage keys**：`solar-noon-city-v1`（只存手动选择的城市名；存在它时打开页面**不**自动定位）、`solar-noon-theme-v1`、`solar-noon-range-v1`（走势图窗口）与 `solar-noon-table-range-v1`（逐日数据窗口，格式相同、独立记住）、`solar-noon-loc-v1`（最近一次定位结果 `{name, lat, lon, timeZone, source, reason, ts}`，7 天内直接复用；PC 上忽略 `source='geo'` 的缓存）、`solar-noon-ip-v1`（IP 坐标缓存 `{lat, lon, city, timeZone, provider, ts}`，12 小时内复用）。
+8. **localStorage keys**：`solar-noon-city-v1`（只存手动选择的城市名；存在它时打开页面**不**自动定位）、`solar-noon-theme-v1`、`solar-noon-range-v1`（走势图窗口）与 `solar-noon-table-range-v1`（逐日数据窗口，格式相同、独立记住）、`solar-noon-band-scale-v1`（合并图纵轴比例尺 `'unified'` | `'individual'`，缺省 `unified`）、`solar-noon-loc-v1`（最近一次定位结果 `{name, lat, lon, timeZone, source, reason, ts}`，7 天内直接复用；PC 上忽略 `source='geo'` 的缓存）、`solar-noon-ip-v1`（IP 坐标缓存 `{lat, lon, city, timeZone, provider, ts}`，12 小时内复用）。
 9. **定位策略**（PC / 手机不同入口，统一落盘缓存）：
    - **PC（`isDesktop()` = `matchMedia('(hover: hover) and (pointer: fine)')`）→ 一律用 IP 推测**，根本不调用 `navigator.geolocation`；成功 `geoStatus='pc'`（文案「PC 版按 IP 推测…」），失败无手动城市时 `'pc-failed'`；
    - **手机 / 平板 → `getCurrentPosition`**（`timeout` 9 s、`maximumAge` 10 分钟）：成功 `applyCoords(..., 'geo')`（`source='geo'`、`geoStatus='ok'`，60 km 内用内置城市名，否则 `'我的位置'`）；被拒 / 失败 / 不支持再走 `locateByIp({ reason: 'fallback' })`，成功 `geoStatus='ok'`（文案「浏览器定位不可用，按 IP 推测…」），全失败 `'failed'` / `'unsupported'`；
@@ -129,7 +129,7 @@ Hero / TrendSection / 03 区块（RangeBar + DataTable）/ Theory 只消费上�
    - 点「重新定位」= `requestLocate({ force: true })`：强制跳过 IP 缓存重新请求；`locating` 状态文案为「正在获取定位…」；
    - 任何分支都不能抛异常；文案（顶栏「本地计算 · 定位时联网」、页脚第 6 条）必须与上述行为一致。
 10. **图表（`SolarBandsChart` 是唯一的图）**：`viewBox` 宽度 = 容器实测像素宽（`useElementWidth`），1 SVG 单位 = 1 CSS px，字号 12px 左右。容器宽度 < 560 时走 compact 分支。
-    - **三段纵轴**：`BANDS` 常量定义顺序（日出 → 真太阳正午 → 日落）与字段，三段**等高**（desktop `bh=112` / compact `88`），段间 `gap` 里画虚线 `.band-sep` + 双斜线 `.band-break`，表示中间时段被压缩省略。三段共用同一把纵轴比例尺（`commonBandScales`）：所有有效段的跨度（`yMax − yMin`）与刻度步长**完全相同**，各段数据居中放进自己的窗口，所以同样的分钟数在三段里对应同样高度；某个窗口放不下就 `nSteps + 1` 加一个步长，仍放不下才堆底对齐。比例尺只由 ≥2 个有效点的段参与（极昼 / 极夜段为 `null`，显示占位说明）；段名与色标已去掉（由上方的图例给出），每段顶部只保留（桌面端）右侧的纵轴范围（`纵轴 06:30 – 07:30`）。
+    - **三段纵轴**：`BANDS` 常量定义顺序（日出 → 真太阳正午 → 日落）与字段，三段**等高**（desktop `bh=112` / compact `88`），段间 `gap` 里画虚线 `.band-sep` + 双斜线 `.band-break`，表示中间时段被压缩省略。纵轴比例尺有两种模式，由 `bandScales(ranges, { mode })` 统一切换（`TrendSection` 卡片标题右侧的 `.scale-seg` 分段按钮，选择存在 `App.scaleMode` / `solar-noon-band-scale-v1`）：默认 `unified`（`commonBandScales`）所有有效段跨度（`yMax − yMin`）与刻度步长**完全相同**，各段数据居中放进自己的窗口，所以同样的分钟数在三段里对应同样高度，某个窗口放不下就 `nSteps + 1` 加一个步长，仍放不下才堆底对齐；`individual` 回到旧版「每段各自放大」（每段 `niceScale(min, max, { pad: max(0.5|0.8, 跨度×4%), target: 2.1|2.9, candidates: [1,2,5,10,15,20,30,60,120] })`，4 周档为 `06:30–07:30` / `11:30–12:00` / `16:10–16:40`），此时段间高度不可比。比例尺只由 ≥2 个有效点的段参与（极昼 / 极夜段为 `null`，显示占位说明）；段名与色标已去掉（由上方的图例给出），每段顶部只保留（桌面端）右侧的纵轴范围（`纵轴 06:30 – 07:30`）。`SectionHead` 的 meta 与 `svg` 的 `aria-label` 随模式切换（「纵轴：三段同比例尺 · 横轴：日期」↔「纵轴：三段各自放大 · 横轴：日期」）。
     - **不要**把三段并回一根连续时间轴，也不要在段间画真实比例间隔——这是用户明确要求的效果（和旧版两张小图 / 一张 06:00–17:00 大轴的方案不同）。
     - **横轴刻度**统一用 `pickXTicks(n, iw, todayIdx, preferred)`：`preferred` 为 `null` 时每 7 天 + 首尾；`isLongRange(n)`（≥120 天）时传 `monthStartIndices(days)`（每月 1 日）作主题刻度。候选放不下时按 50px/标签精简，并**尽量保留 todayIdx**。之后再过一遍 `filterTickLabels(baseTicks, labelBox, { keep: [todayIdx] })`：按标签实际估算宽度（`textWidthPx`，首尾分别 start/end 对齐）过滤碰撞，首尾与今天一定保留（窄屏 + 两年窗口下 8 字符日期标签靠它减到 3 个）。**不要**在组件里另写固定间隔。
     - **不要**在 CSS 里给 `.x-label` 写 `text-anchor` —— CSS 会覆盖 SVG 的 `text-anchor` 属性，导致首尾标签被裁切（踩过的坑）。
@@ -155,7 +155,7 @@ Hero / TrendSection / 03 区块（RangeBar + DataTable）/ Theory 只消费上�
 | 定位阈值 | `cities.js` 的 `NEAR_CITY_KM` | 同步改 `geoStatus.test.js` 的边界用例（geo 与 ip 两种来源都用到它） |
 | 配色 / 字体 / 圆角 | `styles.css` 顶部变量 + 对应规则 | 浅色与深色两套都要看一眼截图；不要写死颜色进组件 |
 | 合并图的段高 / 边距 / 段数 | `SolarBandsChart.jsx` 顶部的 `BANDS`、`M`、`bh`、`titleH`、`gap` | `H` 由这些量算出来；改完检查 1440 / 390 / 320 三档；三段等高是用户确认过的选择 |
-| 三段纵轴比例尺 | `chart.js` 的 `commonBandScales`（`padMin` / `target` / `candidates`）；`SolarBandsChart` 传 `{ padMin: compact ? 0.5 : 0.8, target: compact ? 2.1 : 2.9 }` | 三段必须保持**同跨度、同步长**（用户明确要求）；改完同步 `chart.test.js`、DESIGN.md、ASTRONOMY.md 与 `docs/screenshots` |
+| 三段纵轴比例尺 | `chart.js` 的 `bandScales`（`mode: 'unified' | 'individual'`，默认 unified → `commonBandScales`，individual → 每段 `niceScale`）；`TrendSection` 的 `.scale-seg` 分段按钮；`App` 的 `scaleMode` + `solar-noon-band-scale-v1` | 默认「同比例尺」时三段必须**同跨度、同步长**；「各自放大」要复现旧版 `niceScale(min, max, { pad: max(0.5|0.8, 跨度×4%), target: 2.1|2.9, candidates: [1,2,5,10,15,20,30,60,120] })`；改完同步 `chart.test.js`、DESIGN.md、ASTRONOMY.md 与 `docs/screenshots` |
 | 横轴刻度密度 | `chart.js` 的 `MIN_GAP`、`pickXTicks` 或 `filterTickLabels` | 同步改 `chart.test.js`（里面写死了各宽度的期望刻度） |
 | 算法 / 精度 | `astro.js` | 必须同步 `astro.test.js` 基准值，并在 `docs/ASTRONOMY.md` 的验证表更新记录；独立参考值容差（15 s / 60 s）不能放宽 |
 | 地点状态文案 | `geoStatus.js` | 有 7 个用例的测试；徽标文字在 `SRC_LABEL`（含 `ip: 'IP 推测'`）；新增来源记得补 `.src-badge.src-*` 样式 |
@@ -164,7 +164,7 @@ Hero / TrendSection / 03 区块（RangeBar + DataTable）/ Theory 只消费上�
 
 ## 7. 测试
 
-- 8 个测试文件、96 个用例，全部针对 `src/lib` 纯函数：astro(13) / time(12) / format(10) / chart(33) / range(7) / cities(6) / geoStatus(8) / ipGeo(7) —— 数量以 `npm test` 输出为准，新增测试请更新本段和 README。
+- 8 个测试文件、99 个用例，全部针对 `src/lib` 纯函数：astro(13) / time(12) / format(10) / chart(36) / range(7) / cities(6) / geoStatus(8) / ipGeo(7) —— 数量以 `npm test` 输出为准，新增测试请更新本段和 README。
 - 两类断言：
   1. 独立参考值（`astro.test.js`「独立参考值对照」）：与 sunrise-sunset.org 的 UTC 时刻比较，正午容差 15 秒、日出日落 60 秒。改算法时这组不能放宽。
   2. 自身基准值回归（沈阳 2026-12-16 的 noonLocal/eqTime/decl/日出日落）。算法有意改变时按新结果更新，并在 `docs/ASTRONOMY.md` 记录。
