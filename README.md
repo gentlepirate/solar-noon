@@ -6,7 +6,7 @@
 
 无后端、无图表库；所有天文计算都在浏览器本地完成，断网也能正常算历史与推算。定位会联网：**PC 版一律用 IP 定位服务**（ipwho.is → geojs.io）推测城市级位置；**手机版先请求浏览器定位，不可用时再按 IP 推测**；两次都失败才回退默认地点沈阳。地点、主题、时间范围、最近一次定位与 IP 结果都记在 localStorage。
 
-在线版本（固定网址，GitHub Pages）：<https://gentlepirate.github.io/solar-noon/>（部署步骤见 [docs/GITHUB_PAGES.md](docs/GITHUB_PAGES.md)；旧临时地址 <https://b6nehma3q523l.space.mcode.cn> 待清理）。
+在线版本（固定网址，GitHub Pages）：<https://gentlepirate.github.io/solar-noon/>　·　源码仓库：[gentlepirate/solar-noon](https://github.com/gentlepirate/solar-noon)（部署步骤见 [docs/GITHUB_PAGES.md](docs/GITHUB_PAGES.md)）。
 
 ![浅色主题 · 桌面端整页](docs/screenshots/desktop-light.png)
 
@@ -48,14 +48,14 @@ solar-noon/
 ├─ docs/
 │  ├─ ASTRONOMY.md            # 天文公式、单位约定、精度验证记录
 │  ├─ DESIGN.md               # 页面结构、设计变量、图表与交互细节
-│  ├─ GITHUB_PAGES.md         # 部署到 GitHub Pages（建仓库、开 Pages、验收、旧站清理）
+│  ├─ GITHUB_PAGES.md         # 部署到 GitHub Pages（建仓库、开 Pages、验收）
 │  └─ screenshots/            # 文档用截图
 ├─ src/
 │  ├─ main.jsx                # React 挂载
 │  ├─ App.jsx                 # 唯一的状态持有者 + 数据流编排
 │  ├─ styles.css              # 全部样式；配色只在顶部 CSS 变量里
 │  ├─ components/
-│  │  ├─ Topbar.jsx           # 品牌 + 主题切换
+│  │  ├─ Topbar.jsx           # 品牌 + GitHub 仓库链接 + 主题切换
 │  │  ├─ LocationBar.jsx      # 地点栏（城市下拉 / 定位按钮）
 │  │  ├─ SectionHead.jsx      # 区块标题行
 │  │  ├─ Hero.jsx             # 01 今日 + 实时卡片 + 四格数据条
@@ -94,7 +94,7 @@ solar-noon/
 | [AGENTS.md](AGENTS.md) | AI 协作者 / 新加入的工程师 | 架构、单向数据流、必须遵守的不变量、常见改动怎么做、测试要求、已知坑 |
 | [docs/ASTRONOMY.md](docs/ASTRONOMY.md) | 要改算法或核对数值的人 | 公式推导、NOAA 方程组、迭代步骤、精度验证表、年内规律 |
 | [docs/DESIGN.md](docs/DESIGN.md) | 要改界面/交互的人 | 页面结构、组件树、设计变量、图表实现、响应式与可访问性 |
-| [docs/GITHUB_PAGES.md](docs/GITHUB_PAGES.md) | 要把站点发布成固定网址的人 | GitHub 建仓库、上传（Desktop / 命令行）、开启 GitHub Actions Pages、验收清单、常见问题、旧站清理、可选 token |
+| [docs/GITHUB_PAGES.md](docs/GITHUB_PAGES.md) | 要把站点发布成固定网址的人 | GitHub 建仓库、上传（Desktop / 命令行）、开启 GitHub Actions Pages、验收清单、常见问题、可选 token |
 
 ## 修改前请先看
 

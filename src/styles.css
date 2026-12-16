@@ -193,6 +193,34 @@ a {
   white-space: nowrap;
 }
 
+.gh-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--bg-elev);
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.gh-link:hover {
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+.gh-link svg {
+  flex: none;
+}
+
 .theme-toggle {
   display: inline-flex;
   align-items: center;
@@ -1581,6 +1609,15 @@ a {
   }
 
   .brand-sub {
+    display: none;
+  }
+
+  .gh-link {
+    width: 36px;
+    padding: 0;
+  }
+
+  .gh-link span {
     display: none;
   }
 }

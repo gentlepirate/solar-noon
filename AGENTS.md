@@ -49,7 +49,7 @@ index.html                  内联脚本在首帧前恢复 data-theme（避免�
 
 ```text
 App
-├─ Topbar(theme, onToggleTheme)
+├─ Topbar(theme, onToggleTheme)     # 品牌 + GitHub 仓库链接（常量 REPO_URL）+ 主题切换
 ├─ LocationBar(location, geoStatus, tzOffset, onChooseCity, onLocate)
 ├─ Hero(location, today, weekday, todayData, yesterdayData, tomorrowData, nowParts, tstSec)
 ├─ TrendSection(days, sideDays, presetId, onPresetChange, onSideDaysChange, scaleMode, onScaleModeChange)

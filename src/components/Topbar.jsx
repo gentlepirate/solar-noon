@@ -1,4 +1,6 @@
-import { BrandMark, MoonIcon, SunIcon } from './Icons.jsx';
+import { BrandMark, GitHubIcon, MoonIcon, SunIcon } from './Icons.jsx';
+
+const REPO_URL = 'https://github.com/gentlepirate/solar-noon';
 
 /** 顶栏：品牌 + 主题切换（浅色为默认，深色通过 data-theme 切换） */
 export default function Topbar({ theme, onToggleTheme }) {
@@ -13,6 +15,17 @@ export default function Topbar({ theme, onToggleTheme }) {
         </a>
         <div className="topbar-right">
           <span className="topbar-hint">本地计算 · 定位时联网</span>
+          <a
+            className="gh-link"
+            href={REPO_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="在 GitHub 上查看项目源码"
+            title="GitHub 仓库：gentlepirate/solar-noon"
+          >
+            <GitHubIcon size={15} />
+            <span>GitHub</span>
+          </a>
           <button
             className="theme-toggle"
             type="button"

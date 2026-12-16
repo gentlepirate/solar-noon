@@ -34,14 +34,14 @@ https://<你的 GitHub 用户名>.github.io/solar-noon/
 
 ## 第 2 步：把本地项目传上去（二选一）
 
-先解压 `solar-noon.zip`，得到 `solar-noon` 文件夹。里面应该能看到 `package.json`、`src`、`docs`、`.github`、`.gitignore` 等。
+先打开 `solar-noon` 项目文件夹。里面应该能看到 `package.json`、`src`、`docs`、`.github`、`.gitignore` 等。
 
 > **看不到 `.github` 或 `.gitignore`？** 它们是隐藏文件：macOS 在 Finder 里按 `⌘ + ⇧ + .`；Windows 资源管理器在「查看」里勾选「隐藏的项目」。
 
 ### 方法 A：GitHub Desktop（推荐，全程图形界面）
 
 1. 下载安装 [GitHub Desktop](https://desktop.github.com/)，用你的 GitHub 账号登录。
-2. 菜单 **File → Add local repository…**，选择解压后的 `solar-noon` 文件夹。
+2. 菜单 **File → Add local repository…**，选择 `solar-noon` 文件夹。
 3. 如果提示 *This directory does not appear to be a Git repository*：点它给的 **create a repository** 链接，Local path 就选这个 `solar-noon` 文件夹，Name 保持 `solar-noon`，Create repository（不要勾选 Initialize with README / .gitignore）。
 4. 左下角 Summary 填 `真太阳正午 初始版本`，点 **Commit to main**。
 5. 顶部点 **Publish repository**：Repository name 填 `solar-noon`，**取消勾选 Keep this code private**，点 **Publish repository**。
@@ -49,7 +49,7 @@ https://<你的 GitHub 用户名>.github.io/solar-noon/
 
 ### 方法 B：命令行（电脑上装了 git）
 
-在终端进入解压后的文件夹（把 `<你的用户名>` 换掉）：
+在终端进入 `solar-noon` 文件夹（把 `<你的用户名>` 换掉）：
 
 ```bash
 cd path/to/solar-noon
@@ -92,17 +92,16 @@ git push -u origin main
 
 ## 以后怎么更新
 
-1. 我把改好的代码打成新的 `solar-noon.zip`（或只发改动说明）。
-2. 你解压覆盖本地 `solar-noon` 文件夹。
-3. GitHub Desktop 会列出改动 → 填一句 Summary → **Commit to main** → **Push origin**；或命令行：
+- **让我直接更新（推荐）**：代码推送到 `main` 分支后，仓库 **Actions** 跑完（1～2 分钟），**原网址自动更新**，不用再动 Settings。
+- **自己本地更新**：拉最新代码并改完后，在 `solar-noon` 文件夹里：
 
-   ```bash
-   git add -A
-   git commit -m "更新：……"
-   git push
-   ```
+  ```bash
+  git add -A
+  git commit -m "更新：……"
+  git push
+  ```
 
-4. 仓库 **Actions** 跑完（1～2 分钟），**原网址自动更新**，不用再动 Settings。
+  GitHub Desktop 的话：填一句 Summary → **Commit to main** → **Push origin**。
 
 ---
 
@@ -171,26 +170,6 @@ jobs:
         id: deployment
         uses: actions/deploy-pages@v4
 ```
-
----
-
-## 旧网站清理（资料空间）
-
-之前那套部署工具每次发布都会生成新的随机子域名，而且**已发布的网站只能在资料空间页面手动删除**（我这边没有删除权限，试过会被系统拒绝）。
-
-等上面的固定网址能正常打开之后：
-
-1. 打开 **资料空间 → AI生成** 文件夹。
-2. 删除下列网站条目（名称就是「真太阳正午-随机串」）：
-
-   - 真太阳正午-3w7il4ksnw6h
-   - 真太阳正午-5htgc5zrmjqpt
-   - 真太阳正午-kcxzforh8ujx8
-   - 真太阳正午-ml857r1pyir2o
-   - 真太阳正午-jy5fp38j9qpfi
-   - 真太阳正午-b6nehma3q523l（当前临时地址，固定网址跑通后再删）
-
-3. 删掉的只是旧链接，不影响 GitHub Pages 上的新站。
 
 ---
 
