@@ -1,4 +1,4 @@
-import { memo, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import {
   filterTickLabels,
   findLocalExtrema,
@@ -50,6 +50,18 @@ function SolarBandsChart({ days, coarse = false }) {
   const [hostRef, width] = useElementWidth();
   const [hover, setHover] = useState(null);
   const svgRef = useRef(null);
+
+  // 轻触 / 点击图表外任意地方时关闭浮层（手机上点一下别处浮层就消失）
+  const hasHover = hover != null;
+  useEffect(() => {
+    if (!hasHover) return undefined;
+    const onDown = (e) => {
+      if (svgRef.current && e.target instanceof Node && svgRef.current.contains(e.target)) return;
+      setHover(null);
+    };
+    document.addEventListener('pointerdown', onDown, true);
+    return () => document.removeEventListener('pointerdown', onDown, true);
+  }, [hasHover]);
 
   const n = days.length;
   const W = Math.max(240, Math.round(width) || 0);
@@ -297,11 +309,7 @@ function SolarBandsChart({ days, coarse = false }) {
                     <line x1={M.left} x2={M.left + iw} y1={b.base} y2={b.base} className="band-edge" />
                   )}
 
-                  {/* 段标题行：色标 + 名称 + 纵轴范围 */}
-                  <line x1={M.left} x2={M.left + 14} y1={titleY} y2={titleY} className={`band-mark tone-${b.tone}`} />
-                  <text x={M.left + 20} y={titleY + 1} className="band-title">
-                    {b.label}
-                  </text>
+                  {/* 段标题行只剩右侧纵轴范围（段名由图例给出） */}
                   {!compact && b.scale && (
                     <text x={M.left + iw} y={titleY + 1} textAnchor="end" className="band-range">
                       纵轴 {fmtHM(b.scale.yMin)} – {fmtHM(b.scale.yMax)}

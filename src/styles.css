@@ -899,7 +899,7 @@ a {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 6px 16px;
-  margin-bottom: 4px;
+  margin-bottom: 10px;
 }
 
 .chart-head h3 {
@@ -970,13 +970,6 @@ a {
   border-radius: 0;
 }
 
-.chart-sub {
-  margin: 2px 0 12px;
-  max-width: 86ch;
-  font-size: 12.5px;
-  line-height: 1.7;
-  color: var(--ink-3);
-}
 
 /* 图表容器：宽度由 JS 量出后作为 SVG viewBox 宽度，所以不需要横向滚动 */
 .chart-inner {
@@ -1092,19 +1085,6 @@ a {
   stroke: var(--line-strong);
   stroke-width: 1.4;
   stroke-linecap: round;
-}
-
-.chart-svg .band-mark {
-  stroke: var(--tone);
-  stroke-width: 2.6;
-  stroke-linecap: round;
-}
-
-.chart-svg .band-title {
-  fill: var(--ink);
-  font-size: 12.5px;
-  font-weight: 600;
-  dominant-baseline: middle;
 }
 
 .chart-svg .band-range {

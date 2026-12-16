@@ -24,6 +24,7 @@ import Topbar from './components/Topbar.jsx';
 import LocationBar from './components/LocationBar.jsx';
 import Hero from './components/Hero.jsx';
 import TrendSection from './components/TrendSection.jsx';
+import RangeBar from './components/RangeBar.jsx';
 import DataTable from './components/DataTable.jsx';
 import Theory from './components/Theory.jsx';
 import SectionHead from './components/SectionHead.jsx';
@@ -31,20 +32,21 @@ import SectionHead from './components/SectionHead.jsx';
 const CITY_KEY = 'solar-noon-city-v1';
 const THEME_KEY = 'solar-noon-theme-v1';
 const RANGE_KEY = 'solar-noon-range-v1';
+const TABLE_RANGE_KEY = 'solar-noon-table-range-v1';
 const LOC_KEY = 'solar-noon-loc-v1';
 const LOC_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
-function readSavedRange() {
+function readSavedRange(key = RANGE_KEY) {
   try {
-    return parseSavedRange(localStorage.getItem(RANGE_KEY));
+    return parseSavedRange(localStorage.getItem(key));
   } catch {
     return parseSavedRange(null);
   }
 }
 
-function saveRange(next) {
+function saveRange(next, key = RANGE_KEY) {
   try {
-    localStorage.setItem(RANGE_KEY, encodeSavedRange(next));
+    localStorage.setItem(key, encodeSavedRange(next));
   } catch {
     /* ignore */
   }
@@ -160,6 +162,7 @@ export default function App() {
   const [location, setLocation] = useState(boot.location);
   const [geoStatus, setGeoStatus] = useState(boot.geoStatus);
   const [range, setRange] = useState(readSavedRange);
+  const [tableRange, setTableRange] = useState(() => readSavedRange(TABLE_RANGE_KEY));
   const [now, setNow] = useState(() => new Date());
   const ipTask = useRef(null);
 
@@ -312,25 +315,44 @@ export default function App() {
     saveRange(next);
   }, []);
 
+  /** 逐日数据的时间范围：与走势图各自独立、分别记住（solar-noon-table-range-v1） */
+  const changeTablePreset = useCallback((id) => {
+    if (!RANGE_PRESETS.some((p) => p.id === id)) return;
+    const p = getPreset(id);
+    const next = { before: p.before, after: p.after, presetId: p.id };
+    setTableRange(next);
+    saveRange(next, TABLE_RANGE_KEY);
+  }, []);
+
+  const changeTableSideDays = useCallback((n) => {
+    const d = clampSideDays(n);
+    const next = { before: d, after: d, presetId: matchPreset(d) };
+    startTransition(() => setTableRange(next));
+    saveRange(next, TABLE_RANGE_KEY);
+  }, []);
+
   // ---- 当前时刻（按地点时区）----
   const parts = tzParts(location.timeZone, now);
   const today = { y: parts.y, m: parts.m, d: parts.d };
   const { y: ty, m: tm, d: td } = today;
 
   // ---- 时间窗口：今天居中，前后各 before / after 天 ----
-  // 每天的结果按日期缓存（地点变了整表清空）：拖滑块时相邻窗口大量日期重叠，十年档也不用整段重算。
+  // 走势图与逐日数据各有一套独立的时间范围（各自记住），共用下面这个按日期为键的缓存：
+  // 地点变了整表清空；拖滑块时相邻窗口大量日期重叠，十年档也不用整段重算。
   const { before, after, presetId } = range;
+  const { before: tableBefore, after: tableAfter, presetId: tablePresetId } = tableRange;
   const dayCache = useRef(new Map());
   const dayCacheSig = useRef('');
   const locSig = `${location.lat}|${location.lon}|${location.timeZone}`;
-  const model = useMemo(() => {
+
+  const buildDays = (b, a) => {
     if (dayCacheSig.current !== locSig) {
       dayCache.current.clear();
       dayCacheSig.current = locSig;
     }
     const cache = dayCache.current;
-    const dates = rangeAround({ y: ty, m: tm, d: td }, before, after);
-    const days = dates.map((dt, i) => {
+    const dates = rangeAround({ y: ty, m: tm, d: td }, b, a);
+    return dates.map((dt, i) => {
       const key = `${dt.y}-${dt.m}-${dt.d}`;
       let sun = cache.get(key);
       if (!sun) {
@@ -341,22 +363,31 @@ export default function App() {
         ...dt,
         weekday: weekdayCN(dt),
         ...sun,
-        isToday: i === before,
-        isFuture: i > before,
+        isToday: i === b,
+        isFuture: i > b,
       };
     });
+  };
+
+  const model = useMemo(() => {
+    const days = buildDays(before, after);
     return { days, todayIdx: before, tomorrow: days[before + 1] };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ty, tm, td, locSig, location, before, after]);
 
   const days = model.days;
   const todayData = days[model.todayIdx];
   const yesterdayData = days[model.todayIdx - 1];
   const lastDay = days[days.length - 1];
-  // 表格行数随天数增长（最多 3653 行），放到低优先级渲染里，拖滑块时图表和输入先响应
-  const tableDays = useDeferredValue(days);
+
+  // 逐日数据：自己的窗口；行数随天数增长（最多 3653 行），放到低优先级渲染里，拖滑块时输入先响应
+  const tableModel = useMemo(() => {
+    return buildDays(tableBefore, tableAfter);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ty, tm, td, locSig, location, tableBefore, tableAfter]);
+  const tableDays = useDeferredValue(tableModel);
   const tableFirst = tableDays[0];
   const tableLast = tableDays[tableDays.length - 1];
-  const tableSide = (tableDays.length - 1) / 2;
 
   // ---- 实时真太阳时（秒）----
   const offsetNow = tzOffsetMinutes(location.timeZone, now);
@@ -397,11 +428,13 @@ export default function App() {
         />
 
         <section className="section" id="table">
-          <SectionHead
-            no="03"
-            title="逐日数据"
-            desc={`以今天为中心，前后各 ${tableSide} 天，共 ${tableDays.length} 天；按日期正序排列，今天在中间高亮，今天之后带「未来」标签（天文推算）。打开或切换范围时自动滚到今天附近。`}
-            meta={dateSpan(tableFirst, tableLast, tableDays.length)}
+          <SectionHead no="03" title="逐日数据" meta={dateSpan(tableFirst, tableLast, tableDays.length)} />
+          <RangeBar
+            sideDays={tableBefore}
+            presetId={tablePresetId}
+            onPresetChange={changeTablePreset}
+            onSideDaysChange={changeTableSideDays}
+            groupLabel="逐日数据的时间范围（今天居中）"
           />
           <DataTable days={tableDays} />
         </section>
@@ -427,8 +460,8 @@ export default function App() {
               {fmtLat(location.lat)} {fmtLon(location.lon)}。
             </li>
             <li>
-              数据窗口以今天为中心，前后各 {before} 天（共 {days.length} 天，{dateSpan(days[0], lastDay, days.length)}
-              ）：可在走势上方切换 3 天 … 5 年，或用对数滑块在前后 3 天–5 年之间连续选（最长 3653 天 ≈ 十年）。窗口超过一年时会同时标出逐年的局部最早 / 最晚。今天之后是用同一套公式做的天文推算，不是天气预报；窗口每天自动滚动。
+              走势图与逐日数据各自有一组时间范围（14 个预设 3 天 … 5 年 + 对数滑块，最长前后各 5 年 = 3653 天 ≈ 十年），互不影响、分别记住；都以今天为中心，窗口每天自动滚动。走势窗口当前为前后各 {before} 天（{days.length} 天，{dateSpan(days[0], lastDay, days.length)}
+              ），超过一年时会同时标出逐年的局部最早 / 最晚。今天之后是用同一套公式做的天文推算，不是天气预报。
             </li>
             <li>
               天文计算全部在浏览器本地完成。定位会联网：PC 版一律用 IP 定位服务（ipwho.is / geojs.io）推测城市级位置；手机版先请求浏览器定位，不可用时再按 IP 推测。结果缓存在本地（IP 位置 12 小时、最近一次定位 7 天），失败时保持手动选择的城市或回退默认地点沈阳。
