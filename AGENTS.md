@@ -81,6 +81,8 @@ Hero / TrendSection / DataTable / Theory 只消费上面算好的值
 - `days` 的 `useMemo` 依赖 `[ty, tm, td, location, before, after]`：跨过当地午夜、切换地点或切换范围都会自动重算。
 - `TrendSection` 和 `DataTable` 用了 `React.memo`：`days` 数组只在上面这些依赖变化时才换新引用，所以每秒跳动不会让长表格（最多 3653 行）和三段曲线重复渲染。
 - 拖滑块时 `TrendSection` 先动本地位置（rAF 节流）再回调 `onSideDaysChange`，App 用 `startTransition` 更新 `range`，并给表格传 `useDeferredValue(days)`：图表和滑块保持跟手；表格本身只渲染可视区附近的行（固定行高 46 px 虚拟滚动），3653 行也只挂几十个 `<tr>`。
+- `SolarBandsChart` 也套了 `React.memo`：拖动时滑块本地位置（TrendSection 的 `pos` state）引起的重渲染不会连带重画整张图（`days` 未变）。拖动期间 `TrendSection` 把 `coarse` 传给图表，图表用 `sampleIndices(n, { maxPoints: 800, keep: todayIdx })` 把 3653 点抽到约 800 点画路径（保留首尾与今天），停手 160 ms 后自动恢复全精度；坐标轴、极值标签始终用完整 `days` 计算，浮层数据不受抽稀影响。
+- `DataTable` 只在挂载时量一次表头高度与容器高度（`headHRef` / `boxHRef`）：范围变化时若在 `useLayoutEffect` 里读 `getBoundingClientRect()` / `clientHeight`，拖动时会每帧强制同步布局。
 - `App` 里还有一个按日期为键的 `Map` 缓存 `solarDay` 结果（地点签名变化时整表清空）：拖滑块时相邻窗口的日期大量重叠，十年档也不必每次重算 3653 天。
 - 切换档位 / 滑块会改变 `days` 的长度和 `days[0]`（`firstKey`），`DataTable` 的 effect 随之把今天行重新滚到可视区靠上位置。
 
@@ -158,7 +160,7 @@ Hero / TrendSection / DataTable / Theory 只消费上面算好的值
 
 ## 7. 测试
 
-- 8 个测试文件、88 个用例，全部针对 `src/lib` 纯函数：astro(13) / time(12) / format(10) / chart(25) / range(7) / cities(6) / geoStatus(8) / ipGeo(7) —— 数量以 `npm test` 输出为准，新增测试请更新本段和 README。
+- 8 个测试文件、92 个用例，全部针对 `src/lib` 纯函数：astro(13) / time(12) / format(10) / chart(29) / range(7) / cities(6) / geoStatus(8) / ipGeo(7) —— 数量以 `npm test` 输出为准，新增测试请更新本段和 README。
 - 两类断言：
   1. 独立参考值（`astro.test.js`「独立参考值对照」）：与 sunrise-sunset.org 的 UTC 时刻比较，正午容差 15 秒、日出日落 60 秒。改算法时这组不能放宽。
   2. 自身基准值回归（沈阳 2026-12-16 的 noonLocal/eqTime/decl/日出日落）。算法有意改变时按新结果更新，并在 `docs/ASTRONOMY.md` 记录。
@@ -174,7 +176,7 @@ Hero / TrendSection / DataTable / Theory 只消费上面算好的值
 
 - **精度**：NOAA 方程组对 1900–2100 年有效；正午误差约半分钟、日出日落约 ±1 分钟。界面显示到秒是四舍五入结果，文案不要承诺秒级精度。
 - **极昼/极夜**：`sunriseLocal/sunsetLocal/dayLength` 为 `null`、`polar='day'|'night'`。`Hero` 显示「—」与「极昼/极夜」，`DataTable` 显示「极昼/极夜」；`SolarBandsChart` 按段判空：某段有效点不足 2 个时该段显示「极昼 / 极夜期间没有日出（日落）时刻」，其余段照常绘制。写新组件时先判空。
-- **长窗口（最长十年）**：5 年档与滑块上限是前后各 1826 天 = 3653 天（每天一个点），曲线用 `monotonePath` 一次画完 3652 段；表格用固定行高 46px 的虚拟滚动（只渲染可视区及上下各 8 行，另外用 `.row-spacer` 占位行撑出总高度），因此 3653 行也只挂几十个 `<tr>`，仍是真实 `<table>` 布局（表头 sticky 不受影响）。窗口超过 366 天时横轴与极值标签带年份（`needsYearLabels`），`filterTickLabels` 按标签宽度过滤横轴碰撞；`findLocalExtrema` 把逐年极值标成较淡的小字，若同段标签外框碰撞就丢弃局部（全局永远保留）。若要把上限继续放大，需要重新评估虚拟滚动、曲线点数（`pickXTicks` / 月刻度抽稀）与 `RANGE_PRESETS` 文案。
+- **长窗口（最长十年）**：5 年档与滑块上限是前后各 1826 天 = 3653 天（每天一个点），曲线用 `monotonePath` 一次画完 3652 段；表格用固定行高 46px 的虚拟滚动（只渲染可视区及上下各 8 行，另外用 `.row-spacer` 占位行撑出总高度），因此 3653 行也只挂几十个 `<tr>`，仍是真实 `<table>` 布局（表头 sticky 不受影响）。窗口超过 366 天时横轴与极值标签带年份（`needsYearLabels`），`filterTickLabels` 按标签宽度过滤横轴碰撞；`findLocalExtrema` 把逐年极值标成较淡的小字，若同段标签外框碰撞就丢弃局部（全局永远保留）。拖动滑块时图表用 `sampleIndices` 把路径抽稀到约 800 点（松手 160 ms 后恢复全精度），`d` 字符串从约 83 KB 降到约 14 KB；若要把上限继续放大，需要重新评估虚拟滚动、曲线点数（`pickXTicks` / 月刻度抽稀 / 拖动抽稀）与 `RANGE_PRESETS` 文案。
 - **时区锚点**：`solarDay` 用当天 UTC 04:00 求时区偏移（对中国恒为 +480；纽约 7 月 −240 / 1 月 −300）。夏令时切换日前后几小时可能有 ±1 小时级边界误差，目前对显示无影响；若要做「历史任意时刻回放」需改成按事件时刻求偏移。
 - **定位到国外**：`timeZone` 取设备 IANA 时区（`Intl.DateTimeFormat().resolvedOptions().timeZone`），没有做「经纬度 → 时区」反查；若设备时区与定位地不符，钟表时刻会按设备时区计算（地点栏会显示所用时区）。
 - **IP 推测的精度**：两个接口都是免 key 的公开服务，只给到城市级坐标（可能偏差几十公里，VPN / 代理 / 移动网络出口会让它指向机房城市）。经纬度偏差 1° 会让正午偏 4 分钟，所以文案必须保留「城市级，可能不准」；接口失败、超时、返回非 JSON 都必须静默走下一级，不能抛错或卡住页面。免 key 接口随时可能限流或改字段，改 `ipGeo.js` 前先用 `curl -H 'Origin: https://example.com' -D -` 确认 CORS 与字段。PC 版没有浏览器定位兜底，IP 失败就是「PC 版按 IP 推测也未成功」。

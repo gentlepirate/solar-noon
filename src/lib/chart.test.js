@@ -7,8 +7,48 @@ import {
   niceScale,
   niceStep,
   pickXTicks,
+  sampleIndices,
 } from './chart.js';
 import { rangeAround } from './time.js';
+
+describe('sampleIndices', () => {
+  it('点数不超过上限时返回 null（全量绘制）', () => {
+    expect(sampleIndices(57, { maxPoints: 800 })).toBeNull();
+    expect(sampleIndices(800, { maxPoints: 800 })).toBeNull();
+    expect(sampleIndices(3653, { maxPoints: 1 })).toBeNull();
+  });
+
+  it('十年窗口（3653 点）抽稀到约 800 点，保留首尾与今天', () => {
+    const idx = sampleIndices(3653, { maxPoints: 800, keep: 1826 });
+    expect(idx).not.toBeNull();
+    expect(idx.length).toBeLessThanOrEqual(802);
+    expect(idx[0]).toBe(0);
+    expect(idx[idx.length - 1]).toBe(3652);
+    expect(idx).toContain(1826);
+    for (let i = 1; i < idx.length; i++) expect(idx[i]).toBeGreaterThan(idx[i - 1]);
+  });
+
+  it('keep 已落在采样点上时不重复插入；keep 在首尾时不插', () => {
+    const a = sampleIndices(3653, { maxPoints: 800, keep: 3650 }); // 3650 是步长 5 的整数倍
+    expect(a.filter((i) => i === 3650).length).toBe(1);
+    const b = sampleIndices(3653, { maxPoints: 800, keep: 0 });
+    expect(b.filter((i) => i === 0).length).toBe(1);
+    const c = sampleIndices(3653, { maxPoints: 800, keep: 3652 });
+    expect(c.filter((i) => i === 3652).length).toBe(1);
+  });
+
+  it('刚超过上限时步长为 2；末尾不是步长整数倍时补上最后一个点', () => {
+    const even = sampleIndices(801, { maxPoints: 800 });
+    expect(even[0]).toBe(0);
+    expect(even[1]).toBe(2);
+    expect(even.length).toBe(401);
+    expect(even[even.length - 1]).toBe(800);
+
+    const odd = sampleIndices(804, { maxPoints: 800 });
+    expect(odd[odd.length - 2]).toBe(802);
+    expect(odd[odd.length - 1]).toBe(803);
+  });
+});
 
 describe('niceStep', () => {
   it('选出 ≥ span/target 的最小候选步长', () => {

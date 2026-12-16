@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { memo, useRef, useState } from 'react';
 import {
   filterTickLabels,
   findLocalExtrema,
@@ -6,6 +6,7 @@ import {
   monotonePath,
   niceScale,
   pickXTicks,
+  sampleIndices,
 } from '../lib/chart.js';
 import { deltaText, durationWords, fmtHM, fmtHMS } from '../lib/format.js';
 import { isLongRange, needsYearLabels } from '../lib/range.js';
@@ -42,7 +43,10 @@ function textWidthPx(str) {
   return w;
 }
 
-export default function SolarBandsChart({ days }) {
+/** 拖动滑块时（coarse=true）大窗口的采样上限：超过就隔几天下一个点，松手后恢复全精度 */
+const COARSE_POINTS = 800;
+
+function SolarBandsChart({ days, coarse = false }) {
   const [hostRef, width] = useElementWidth();
   const [hover, setHover] = useState(null);
   const svgRef = useRef(null);
@@ -71,6 +75,10 @@ export default function SolarBandsChart({ days }) {
 
   const last = n - 1;
   const todayIdx = Math.max(0, days.findIndex((d) => d.isToday));
+
+  // 十年窗口有 3653 个点，拖动时每帧重画 3×3653 段路径太贵：
+  // 拖动期间按步长抽稀（保留首尾与今天），松手后再按全精度重画；坐标轴、极值标签仍用完整数据。
+  const sampleIdx = coarse ? sampleIndices(n, { maxPoints: COARSE_POINTS, keep: todayIdx }) : null;
 
   // 三段几何位置
   let cursor = M.top;
@@ -207,11 +215,21 @@ export default function SolarBandsChart({ days }) {
             {bands.map((b, bi) => {
               const titleY = b.top + titleH / 2 - 1;
               const grid = b.scale ? b.scale.ticks : [];
-              const ptsAll = b.scale
-                ? days.map((d, i) => (d[b.field] != null ? { x: X(i), y: Y(b, d[b.field]) } : null))
-                : [];
-              const pastPts = ptsAll.filter((p, i) => p && i <= todayIdx);
-              const futurePts = ptsAll.filter((p, i) => p && i >= todayIdx);
+              const ptsAll = [];
+              if (b.scale) {
+                if (sampleIdx) {
+                  for (const i of sampleIdx) {
+                    const v = days[i][b.field];
+                    if (v != null) ptsAll.push({ i, x: X(i), y: Y(b, v) });
+                  }
+                } else {
+                  days.forEach((d, i) => {
+                    if (d[b.field] != null) ptsAll.push({ i, x: X(i), y: Y(b, d[b.field]) });
+                  });
+                }
+              }
+              const pastPts = ptsAll.filter((p) => p.i <= todayIdx);
+              const futurePts = ptsAll.filter((p) => p.i >= todayIdx);
               const pastLine = monotonePath(pastPts);
               const futureLine = monotonePath(futurePts);
               const pastArea =
@@ -452,3 +470,5 @@ export default function SolarBandsChart({ days }) {
     </div>
   );
 }
+
+export default memo(SolarBandsChart);

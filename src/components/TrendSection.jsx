@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState } from 'react';
+import { memo, startTransition, useEffect, useRef, useState } from 'react';
 import { durationWords, fmtHMS } from '../lib/format.js';
 import {
   MAX_SIDE_DAYS,
@@ -31,16 +31,31 @@ function TrendSection({ days, sideDays, presetId, onPresetChange, onSideDaysChan
   const sideRef = useRef(sideDays);
   sideRef.current = sideDays;
   const rafRef = useRef(0);
+  // 拖动期间让图表用抽稀路径（大窗口省掉每帧几千段路径），停手 160ms 后恢复全精度
+  const [coarse, setCoarse] = useState(false);
+  const coarseTimer = useRef(0);
 
   useEffect(() => {
     if (sliderToDays(pos) !== sideDays) setPos(daysToSlider(sideDays));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sideDays]);
 
-  useEffect(() => () => rafRef.current && cancelAnimationFrame(rafRef.current), []);
+  useEffect(
+    () => () => {
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      if (coarseTimer.current) clearTimeout(coarseTimer.current);
+    },
+    [],
+  );
 
   const handleSlider = (value) => {
     setPos(value);
+    if (!coarse) startTransition(() => setCoarse(true));
+    if (coarseTimer.current) clearTimeout(coarseTimer.current);
+    coarseTimer.current = setTimeout(() => {
+      coarseTimer.current = 0;
+      setCoarse(false);
+    }, 160);
     if (rafRef.current) cancelAnimationFrame(rafRef.current);
     rafRef.current = requestAnimationFrame(() => {
       rafRef.current = 0;
@@ -113,7 +128,7 @@ function TrendSection({ days, sideDays, presetId, onPresetChange, onSideDaysChan
           所以段间不按时间比例、只看各自的变化。今天竖线贯穿三段，今天之后为虚线，是天文推算；
           窗口跨多年时，每段除全局最早 / 最晚外，还会用较淡的小字标出逐年的局部最早 / 最晚。
         </p>
-        <SolarBandsChart days={days} />
+        <SolarBandsChart days={days} coarse={coarse} />
       </div>
     </section>
   );

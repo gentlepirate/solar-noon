@@ -193,6 +193,27 @@ export function findLocalExtrema(values, { window = 30 } = {}) {
   return { minima, maxima };
 }
 
+/**
+ * 大数据量画曲线时的抽稀采样下标：n > maxPoints 时按均匀步长取点，
+ * 保留首尾与 keep 指定的下标（通常是今天），保证曲线端点和今天竖线处不断裂。
+ * 返回 null 表示不需要抽稀（照常全量画）。
+ * @param {number} n 数据点个数
+ * @param {{maxPoints?:number, keep?:number}} opts
+ * @returns {number[]|null} 升序且不重复的下标
+ */
+export function sampleIndices(n, { maxPoints = 800, keep = -1 } = {}) {
+  if (n <= maxPoints || maxPoints < 2) return null;
+  const stride = Math.ceil(n / maxPoints);
+  const out = [];
+  for (let i = 0; i < n; i += stride) out.push(i);
+  if (out[out.length - 1] !== n - 1) out.push(n - 1);
+  if (keep > 0 && keep < n - 1 && !out.includes(keep)) {
+    const at = out.findIndex((i) => i > keep);
+    out.splice(at < 0 ? out.length : at, 0, keep);
+  }
+  return out;
+}
+
 /** dates 中「每月 1 日」的下标；长窗口（≥120 天）把它作为横轴主题刻度 */
 export function monthStartIndices(dates) {
   const out = [];

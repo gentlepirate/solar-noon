@@ -28,15 +28,25 @@ function DataTable({ days }) {
   const [win, setWin] = useState(() => computeWin(Math.max(0, todayIdx * ROW_H - 100), 620, total));
   const rafRef = useRef(0);
 
-  // 切换范围 / 跨日：把今天滚到可视区靠上，并同步渲染窗口（在绘制前完成，避免闪动）
+  // 表头高度与容器高度只量一次：拖动滑块时范围每帧都在变，effect 里再读几何会强制同步布局
+  const headHRef = useRef(0);
+  const boxHRef = useRef(0);
   useLayoutEffect(() => {
     const sc = scrollRef.current;
     if (!sc) return;
     const head = sc.querySelector('thead');
-    const headH = head ? head.getBoundingClientRect().height : 46;
+    headHRef.current = head ? head.getBoundingClientRect().height : 46;
+    boxHRef.current = sc.clientHeight || 620;
+  }, []);
+
+  // 切换范围 / 跨日：把今天滚到可视区靠上，并同步渲染窗口（在绘制前完成，避免闪动）
+  useLayoutEffect(() => {
+    const sc = scrollRef.current;
+    if (!sc) return;
+    const headH = headHRef.current || 46;
     const next = Math.max(0, todayIdx * ROW_H - headH - 56);
     sc.scrollTop = next;
-    setWin(computeWin(next, sc.clientHeight || 620, total));
+    setWin(computeWin(next, boxHRef.current || sc.clientHeight || 620, total));
   }, [firstKey, todayIdx, total]);
 
   useEffect(
