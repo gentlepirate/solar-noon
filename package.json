@@ -1,0 +1,23 @@
+{
+  "name": "solar-noon",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "真太阳正午：按地点计算每天的日出、真太阳时 12:00 与日落，时间范围 3 天到十年",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^6.3.1",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  }
+}
