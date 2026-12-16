@@ -1,8 +1,19 @@
-import { memo, startTransition, useCallback, useEffect, useState } from 'react';
+import { memo, startTransition, useCallback, useEffect, useRef, useState } from 'react';
 import SectionHead from './SectionHead.jsx';
 import RangeBar from './RangeBar.jsx';
 import SolarBandsChart from './SolarBandsChart.jsx';
 import { useElementSize } from '../lib/useElementWidth.js';
+
+/** 横屏放大视图的退出提示只出现一次（看过即记 localStorage） */
+const ZOOM_HINT_KEY = 'solar-noon-zoom-hint-v1';
+
+function readZoomHintSeen() {
+  try {
+    return localStorage.getItem(ZOOM_HINT_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
 
 /** 纵轴比例尺的两种模式（用户可在图表卡片右上角一键切换） */
 const SCALE_MODES = [
@@ -91,7 +102,11 @@ function TrendSection({
   }, []);
 
   const [zoomed, setZoomed] = useState(false);
-  const [bodyRef, , bodyH] = useElementSize();
+  const [bodyRef, bodyW, bodyH] = useElementSize();
+  // 竖屏 vs 横屏按放大视图内容区的实测宽高判断（不依赖 @media (orientation)，内嵌浏览器也准）
+  const landscape = bodyW > bodyH;
+  const exitHintSeen = useRef(readZoomHintSeen());
+  const [exitHintVisible, setExitHintVisible] = useState(false);
 
   const openZoom = useCallback(() => {
     setZoomed(true);
@@ -142,6 +157,23 @@ function TrendSection({
     };
   }, [zoomed, closeZoom]);
 
+  // 横屏第一次进来提示一次「点右上角 ✕ 退出」，4.5 秒后自动消失并记住，之后不再提示
+  useEffect(() => {
+    if (!zoomed || !landscape || exitHintSeen.current) {
+      setExitHintVisible(false);
+      return undefined;
+    }
+    exitHintSeen.current = true;
+    try {
+      localStorage.setItem(ZOOM_HINT_KEY, '1');
+    } catch {
+      /* ignore */
+    }
+    setExitHintVisible(true);
+    const timer = setTimeout(() => setExitHintVisible(false), 4500);
+    return () => clearTimeout(timer);
+  }, [zoomed, landscape]);
+
   const unified = scaleMode !== 'individual';
   const meta = unified ? '纵轴：三段同比例尺 · 横轴：日期' : '纵轴：三段各自放大 · 横轴：日期';
 
@@ -190,7 +222,9 @@ function TrendSection({
               <CloseIcon />
             </button>
           </div>
-          <div className="chart-zoom-hint" aria-hidden="true">把手机横过来，看得更宽</div>
+          <div className="chart-zoom-hint" aria-hidden="true">
+            {landscape ? (exitHintVisible ? '点右上角 ✕ 退出' : '') : '把手机横过来，看得更宽'}
+          </div>
           <div className="chart-zoom-body" ref={bodyRef}>
             <SolarBandsChart days={days} unified={unified} viewer availH={bodyH} />
           </div>

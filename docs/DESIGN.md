@@ -85,7 +85,7 @@ App
 
 切换控件在卡片标题行 `.scale-seg`（`TrendSection` 的 `SCALE_MODES`）：两枚按钮「同比例尺 / 各自放大」，`aria-pressed` 标当前项，`title` 给出解释；状态存在 `App` 的 `scaleMode` 并写入 `solar-noon-band-scale-v1`。`SectionHead` 的 meta 与 `svg` 的 `aria-label` 随模式变化（「纵轴：三段同比例尺 · 横轴：日期」/「纵轴：三段各自放大 · 横轴：日期」）。比例尺只由 ≥2 个有效点的段参与，极昼 / 极夜段仍画占位说明。段与段之间画 `.band-sep` 虚线 + 左轴处两笔斜线 `.band-break`，表示中间的时段被压缩省略，**不按时间比例**。每段顶部标题行只剩（桌面端）右侧的纵轴范围：段名与色标已按用户要求去掉，由卡片顶部的 `chart-head` 图例承担（颜色来自 `.tone-rise/.tone-noon/.tone-set` 映射的 `--tone`）；卡片里不再放 `.chart-sub` 说明段，02 的 `SectionHead` 说明段（`desc`）也按用户要求去掉了（区块里只有标题 + meta + 范围控件 + 图）。（移动端标题行不显示文字，只留间距。）
 
-**横屏放大视图**（`TrendSection` 的 `.chart-zoom-btn`，仅 ≤720px 显示）：点击后挂载整屏浮层 `.chart-zoom`（`position: fixed; inset: 0; z-index: 70`，背景 `--bg`，`body.style.overflow = hidden`），同时尝试 `document.documentElement.requestFullscreen()` + `screen.orientation.lock('landscape')`（都包 `try/catch` 且吞掉 rejection——iOS Safari 不支持这两个 API，此时浮层照样铺满视口，并显示「把手机横过来，看得更宽」提示；`@media (orientation: landscape)` 下隐藏）。浮层里的图表传 `viewer` + `availH`（`useElementSize` 量 `.chart-zoom-body` 实测高度，旋转屏幕自动重算），三段高度按可用高度平分并夹在 46–上限之间（实例：844×390 横屏 → 图高 334 正好等于容器高、三段各约 100；390×844 竖屏 → 段高上限 200、图高 712）。实测（Playwright）：横屏 844×390 时图宽 824、图高 334，三段高度各约 100，`svg.bottom ≤ body.bottom`；竖屏 390×844 时图宽 370、图高 712。关闭：✕ 按钮 / Esc / 系统返回（`fullscreenchange` 发现已退出全屏就关闭浮层）。
+**横屏放大视图**（`TrendSection` 的 `.chart-zoom-btn`，仅 ≤720px 显示）：点击后挂载整屏浮层 `.chart-zoom`（`position: fixed; inset: 0; z-index: 70`，背景 `--bg`，`body.style.overflow = hidden`），同时尝试 `document.documentElement.requestFullscreen()` + `screen.orientation.lock('landscape')`（都包 `try/catch` 且吞掉 rejection——iOS Safari 不支持这两个 API，此时浮层照样铺满视口）。方向由 `.chart-zoom-body` 的实测宽高判断（`bodyW > bodyH` 即横屏），**不要**用 `@media (orientation)` 藏文字（内嵌浏览器会判错）：`.chart-zoom-hint` 常驻一行（`min-height: 15px`，空字符串也不塌，避免图表跳动）——竖屏显示「把手机横过来，看得更宽」；横屏**第一次**进入显示「点右上角 ✕ 退出」，4.5 秒后自动清空并写入 `solar-noon-zoom-hint-v1`，之后不再提示（重开、刷新都不出现）。浮层里的图表传 `viewer` + `availH`（`useElementSize` 量 `.chart-zoom-body` 实测高度，旋转屏幕自动重算），三段高度按可用高度平分并夹在 46–上限之间（实例：844×390 横屏 → 图高 334 正好等于容器高、三段各约 100；390×844 竖屏 → 段高上限 200、图高 712）。实测（Playwright）：横屏 844×390 时图宽 824、图高 334，三段高度各约 100，`svg.bottom ≤ body.bottom`；竖屏 390×844 时图宽 370、图高 712。关闭：✕ 按钮 / Esc / 系统返回（`fullscreenchange` 发现已退出全屏就关闭浮层）。
 
 横轴（共用日期）：
 - 刻度统一由 `pickXTicks(n, iw, todayIdx, preferred)` 决定：短于 120 天的窗口用「每 7 天 + 首尾」；`isLongRange(n)`（≥120 天）传入 `monthStartIndices(days)` 作为主题刻度（每月 1 日 + 首尾）。候选数量超过绘图区可容纳上限（每标签约 50px）时改为均匀精简，并尽量保留今天。
@@ -143,6 +143,7 @@ App
 | 时间范围（走势图） | `solar-noon-range-v1` 存预设 id（3d / 1w / 2w / 4w / 1m / 2m / 3m / 4m / 6m / 9m / 1y / 2y / 3y / 5y）或滑块自定义的 `d<天数>`（3–1826），默认 4w；值非法回退 4w |
 | 时间范围（逐日数据） | `solar-noon-table-range-v1` 格式同上，独立于走势图、分别记住 |
 | 合并图纵轴比例尺 | `solar-noon-band-scale-v1` 存 `'unified'`（默认，缺省值）或 `'individual'` |
+| 放大视图退出提示 | `solar-noon-zoom-hint-v1` 存 `'1'` 表示横屏退出提示已经展示过一次，不再提示 |
 | 刷新恢复 | 主题、手动城市、时间范围与最近一次定位（7 天）都会记住；「今天」与窗口日期不存储，每次实时计算，跨午夜自动滚动；表格每次打开或切换范围都会自动滚到今天附近 |
 
 状态文案由 `src/lib/geoStatus.js` 的 `geoStatusText(location, geoStatus)` 统一生成（有单元测试），`LocationBar` 只负责渲染。

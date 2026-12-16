@@ -1046,7 +1046,9 @@ a {
 
 .chart-zoom-hint {
   margin: -2px 0 0;
+  min-height: 15px;
   font-size: 11px;
+  line-height: 1.35;
   color: var(--ink-3);
 }
 
@@ -1077,11 +1079,6 @@ a {
   justify-content: center;
 }
 
-@media (orientation: landscape) {
-  .chart-zoom-hint {
-    display: none;
-  }
-}
 
 .legend {
   display: flex;
