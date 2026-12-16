@@ -25,3 +25,28 @@ export function useElementWidth() {
 
   return [ref, width];
 }
+
+/**
+ * 同时观察元素宽高（CSS px）。横屏放大视图用它按可用高度决定三段曲线的高度；
+ * 返回的 setter 可直接当 ref 用（元素条件挂载时也能重新开始观察）。
+ * @returns {[(el: HTMLElement|null) => void, number, number]}
+ */
+export function useElementSize() {
+  const [el, setEl] = useState(null);
+  const [size, setSize] = useState({ width: 0, height: 0 });
+
+  useEffect(() => {
+    if (!el) return undefined;
+    const update = () => setSize({ width: el.clientWidth, height: el.clientHeight });
+    update();
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', update);
+      return () => window.removeEventListener('resize', update);
+    }
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [el]);
+
+  return [setEl, size.width, size.height];
+}

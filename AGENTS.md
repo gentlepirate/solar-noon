@@ -56,7 +56,9 @@ App
 │  ├─ SectionHead
 │  ├─ RangeBar(sideDays, presetId, onPresetChange, onSideDaysChange, onDragChange)
 │  │     ← 第一行 14 个档位按钮（aria-pressed 标当前档）+ 第二行对数滑块（位置 0–10000 ↔ 3…1826 天）；本区块独立
-│  └─ SolarBandsChart(days, coarse, unified)        ← 唯一的一张走势图：三段纵轴（日出 / 正午 / 日落）
+│  ├─ .chart-head（h3 + .scale-seg + 图例 .chart-zoom-btn「放大」，按钮仅 ≤720px）
+│  ├─ SolarBandsChart(days, coarse, unified)        ← 唯一的一张走势图：三段纵轴（日出 / 正午 / 日落）
+│  └─ .chart-zoom（zoomed 时挂载，role=dialog）：放大视图，内含 SolarBandsChart(days, unified, viewer, availH)
 ├─ section#table → SectionHead(no, title, meta) + RangeBar(表格自己的一套，无 onDragChange) + DataTable(tableDays)
 ├─ section#theory → SectionHead + Theory(location, days, todayData)
 └─ footer（计算说明）
@@ -137,9 +139,10 @@ Hero / TrendSection / 03 区块（RangeBar + DataTable）/ Theory 只消费上�
     - 视觉约定：过去（含今天）实线 `.band-line` + 淡面积；未来加 `.band-line-future`（`stroke-dasharray: 1 7`、opacity 0.62）；今天竖线 `.today-vline` 贯穿三段 + 顶部「今天」标签 + 每段今天圆点；右侧 `.future-zone` 淡底。
     - **极值标注**：每段标出全局最早 / 最晚（`.point-label`，12px，带日期 `最早 HH:MM · M/D`；`needsYearLabels(n)` 即超过 366 天时用 `yy/m/d`，横轴刻度同步带年份，月初刻度用 `yy/m`）；再用 `findLocalExtrema(series, { window: 30 })` 找出逐年（局部）极值，标成 `.point-label.is-local`（11px、`--ink-3`、小圆点 `.band-dot.is-local`）。全局极值永远保留，局部标签按日期顺序做外框碰撞检测（`overlapBox`），放不下就丢弃——窄屏只看全局。**不要**只标全局：跨年窗口里每年的最早 / 最晚都要能看到（用户明确要求）。
     - 颜色用 `tone-rise` / `tone-noon` / `tone-set` 类把 `--tone` 映射到三段颜色，新增图形直接复用 `var(--tone)`。
-11. **图表交互**：`onPointerMove`、`onPointerDown`、`onClick` 都绑定 `handleMove`（轻触也要能出浮层）；`onPointerLeave` 清除；浮层打开时监听 `document` 的 `pointerdown`（捕获阶段），点在 `svg` 以外就 `setHover(null)`（手机上点一下别处浮层就消失，桌面点外面也一样）。浮层横向位置由组件夹在图表宽度内（`tipLeft`），CSS 只负责竖直到锚点上方（`translateY(calc(-100% - 14px))`），**不要**再恢复 `.is-left` 翻转或让浮层顶出卡片。
-12. **无障碍基线**：svg 有 `role="img"` + `aria-label`；档位按钮有 `aria-pressed`；滑块有 `aria-label` 与随当前天数变化的 `aria-valuetext`（「前后各 N 天，共 M 天」）；按钮有可读文字或 `aria-label`；表格 `th scope="col"`；滚动容器 `tabIndex={0}` + `role="region"`；焦点样式用 `:focus-visible`；支持 `prefers-reduced-motion`。
-13. **文案与格式**：中文；时间 24 小时制 `HH:MM:SS`；数字用 `font-variant-numeric: tabular-nums`。`null` 的日出日落在表格/统计里显示「—」，不要拿它做算术。文案里不要写死「前 4 周 / 57 天」，一律用 `days.length` / `before` 或档位名。
+11. **横屏放大视图**（手机端）：`.chart-zoom-btn`（`title` / `aria-label` 都是「横屏放大查看走势图」，≤720px 才显示）→ `zoomed=true` 挂载 `.chart-zoom`（`role="dialog"` + `aria-modal`），同时尝试全屏 + `screen.orientation.lock('landscape')`；图表传 `viewer` + `availH`（`useElementSize` 量 `.chart-zoom-body` 高度）：`M` 更紧凑、`titleH=18`、`bh = clamp(46, compact?200:112, floor((availH − 上下边距 − 3×titleH − 2×gap) / 3))`，确保 `svg.bottom ≤ body.bottom`；关闭走 ✕ / Esc / `fullscreenchange`（系统返回退全屏）。
+12. **图表交互**：`onPointerMove`、`onPointerDown`、`onClick` 都绑定 `handleMove`（轻触也要能出浮层）；`onPointerLeave` 清除；浮层打开时监听 `document` 的 `pointerdown`（捕获阶段），点在 `svg` 以外就 `setHover(null)`（手机上点一下别处浮层就消失，桌面点外面也一样）。浮层横向位置由组件夹在图表宽度内（`tipLeft`），CSS 只负责竖直到锚点上方（`translateY(calc(-100% - 14px))`），**不要**再恢复 `.is-left` 翻转或让浮层顶出卡片。
+13. **无障碍基线**：svg 有 `role="img"` + `aria-label`；档位按钮有 `aria-pressed`；滑块有 `aria-label` 与随当前天数变化的 `aria-valuetext`（「前后各 N 天，共 M 天」）；按钮有可读文字或 `aria-label`；表格 `th scope="col"`；滚动容器 `tabIndex={0}` + `role="region"`；焦点样式用 `:focus-visible`；支持 `prefers-reduced-motion`。
+14. **文案与格式**：中文；时间 24 小时制 `HH:MM:SS`；数字用 `font-variant-numeric: tabular-nums`。`null` 的日出日落在表格/统计里显示「—」，不要拿它做算术。文案里不要写死「前 4 周 / 57 天」，一律用 `days.length` / `before` 或档位名。
 
 ## 6. 常见改动怎么下手
 
@@ -154,6 +157,7 @@ Hero / TrendSection / 03 区块（RangeBar + DataTable）/ Theory 只消费上�
 | 内置城市 | `cities.js` 的 `CITIES` | 名称唯一、坐标在 [18,54]×[73,136] 内（测试会检查）；全部默认 Asia/Shanghai（`cityToLocation`） |
 | 定位阈值 | `cities.js` 的 `NEAR_CITY_KM` | 同步改 `geoStatus.test.js` 的边界用例（geo 与 ip 两种来源都用到它） |
 | 配色 / 字体 / 圆角 | `styles.css` 顶部变量 + 对应规则 | 浅色与深色两套都要看一眼截图；不要写死颜色进组件 |
+| 手机端横屏放大 | `TrendSection` 的 `.chart-zoom-btn` / `.chart-zoom` / `ScaleSeg`；`SolarBandsChart` 的 `viewer` / `availH`；`useElementWidth.js` 的 `useElementSize` | 浮层里 `bh` 由 `availH` 决定，必须满足 `svg` 底边 ≤ `.chart-zoom-body` 底部；改完在 844×390 横屏与 390×844 竖屏各验一次，别用 `#trend svg` 做选择器（会命中按钮图标） |
 | 合并图的段高 / 边距 / 段数 | `SolarBandsChart.jsx` 顶部的 `BANDS`、`M`、`bh`、`titleH`、`gap` | `H` 由这些量算出来；改完检查 1440 / 390 / 320 三档；三段等高是用户确认过的选择 |
 | 三段纵轴比例尺 | `chart.js` 的 `bandScales`（`mode: 'unified' | 'individual'`，默认 unified → `commonBandScales`，individual → 每段 `niceScale`）；`TrendSection` 的 `.scale-seg` 分段按钮；`App` 的 `scaleMode` + `solar-noon-band-scale-v1` | 默认「同比例尺」时三段必须**同跨度、同步长**；「各自放大」要复现旧版 `niceScale(min, max, { pad: max(0.5|0.8, 跨度×4%), target: 2.1|2.9, candidates: [1,2,5,10,15,20,30,60,120] })`；改完同步 `chart.test.js`、DESIGN.md、ASTRONOMY.md 与 `docs/screenshots` |
 | 横轴刻度密度 | `chart.js` 的 `MIN_GAP`、`pickXTicks` 或 `filterTickLabels` | 同步改 `chart.test.js`（里面写死了各宽度的期望刻度） |
@@ -172,7 +176,7 @@ Hero / TrendSection / 03 区块（RangeBar + DataTable）/ Theory 只消费上�
   1. 1440、390 与 320 宽度下 `document.documentElement.scrollWidth === window.innerWidth`（无横向滚动）；
   2. 浅色 ↔ 深色切换正常，刷新后保持；控制台无 error/warning；
   3. 定位路径：**PC（精确指针）**：即使浏览器定位可用也必须走 IP（不出 `getCurrentPosition`），徽标「IP 推测」，文案「PC 版按 IP 推测为…（城市级，可能不准）」，刷新命中 7 天定位缓存不再请求；IP 失败 → 沈阳 +「PC 版按 IP 推测也未成功」；**手机**：授权定位 → 「浏览器定位」+ 实际坐标与距离说明且不请求 IP；拒绝 → IP 兜底（「浏览器定位不可用，按 IP 推测…」）；IP 也失败 → 沈阳 +「IP 推测也未成功」；手动选乌鲁木齐后点重新定位失败 → 保留乌鲁木齐 +「定位未成功，仍按手动选择的城市计算」；
-  4. 一张合并图里三段纵轴（日出 / 正午 / 日落）等高、段间有断轴符号，悬停与轻触都能出现浮层且不顶出卡片；每段全局极值标签为「时刻 · 日期」（最低点标签在下、最高点在上，不写「最早 / 最晚」；长窗口带年份），跨多年时还能看到逐年局部极值（`.point-label.is-local` 小字），390 / 320 宽下标签不碰撞、不出界；
+  4. 一张合并图里三段纵轴（日出 / 正午 / 日落）等高、段间有断轴符号，悬停与轻触都能出现浮层且不顶出卡片；手机（390 / 844×390 横屏）点「放大」进入整屏视图：三条曲线一屏看全不裁切、✕ / Esc 可关、竖屏有「把手机横过来」提示、桌面（1440）不显示该按钮；每段全局极值标签为「时刻 · 日期」（最低点标签在下、最高点在上，不写「最早 / 最晚」；长窗口带年份），跨多年时还能看到逐年局部极值（`.point-label.is-local` 小字），390 / 320 宽下标签不碰撞、不出界；
   5. 档位与滑块（3 天 = 7 行 ↔ 5 年 = 3653 行）：14 个预设切换后图、表行数、范围说明同步变化；滑块拖到最小 / 最大分别等于「3 天」/「5 年」档（`SLIDER_MAX=10000`），中间值无按钮高亮、说明显示「前后各 N 天 · 共 M 天」，刷新后保持（`d<天数>`）；表格只渲染可视区附近的行（`tr:not(.row-spacer)` 约 20–30 行），滚动条长度与总天数匹配，切换后今天行仍在可视区靠上（表头吸顶），未来行带「未来」标签；
   6. 手动切换乌鲁木齐后：正午约 14:05，地点栏徽标变为「手动选择」。
 
@@ -181,6 +185,7 @@ Hero / TrendSection / 03 区块（RangeBar + DataTable）/ Theory 只消费上�
 - **精度**：NOAA 方程组对 1900–2100 年有效；正午误差约半分钟、日出日落约 ±1 分钟。界面显示到秒是四舍五入结果，文案不要承诺秒级精度。
 - **极昼/极夜**：`sunriseLocal/sunsetLocal/dayLength` 为 `null`、`polar='day'|'night'`。`Hero` 显示「—」与「极昼/极夜」，`DataTable` 显示「极昼/极夜」；`SolarBandsChart` 按段判空：某段有效点不足 2 个时该段显示「极昼 / 极夜期间没有日出（日落）时刻」，其余段照常绘制。写新组件时先判空。
 - **长窗口（最长十年）**：5 年档与滑块上限是前后各 1826 天 = 3653 天（每天一个点），曲线用 `monotonePath` 一次画完 3652 段；表格用固定行高 46px 的虚拟滚动（只渲染可视区及上下各 8 行，另外用 `.row-spacer` 占位行撑出总高度），因此 3653 行也只挂几十个 `<tr>`，仍是真实 `<table>` 布局（表头 sticky 不受影响）。窗口超过 366 天时横轴与极值标签带年份（`needsYearLabels`），`filterTickLabels` 按标签宽度过滤横轴碰撞；`findLocalExtrema` 把逐年极值标成较淡的小字（标签只写「时刻 · 日期」，不写「最早 / 最晚」），若同段标签外框碰撞就丢弃局部（全局永远保留）。拖动滑块时图表用 `sampleIndices` 把路径抽稀到约 800 点（松手 160 ms 后恢复全精度），`d` 字符串从约 83 KB 降到约 14 KB；若要把上限继续放大，需要重新评估虚拟滚动、曲线点数（`pickXTicks` / 月刻度抽稀 / 拖动抽稀）与 `RANGE_PRESETS` 文案。
+- **全屏与横屏锁（手机放大视图）**：`requestFullscreen` / `screen.orientation.lock` 在 iOS Safari 都不支持，必须 `try/catch` 并静默吞掉 rejection，浮层（`position: fixed; inset: 0`）不能依赖它们；退出全屏（含系统返回）要监听 `fullscreenchange` 同步关掉浮层；打开时 `document.body.style.overflow = "hidden"`，关闭恢复。**测试陷阱**：`#trend svg` 现在会先命中放大按钮里的 13px 图标（桌面 `display:none`），Playwright 里图表选择器一律用 `#trend .chart-svg`。
 - **时区锚点**：`solarDay` 用当天 UTC 04:00 求时区偏移（对中国恒为 +480；纽约 7 月 −240 / 1 月 −300）。夏令时切换日前后几小时可能有 ±1 小时级边界误差，目前对显示无影响；若要做「历史任意时刻回放」需改成按事件时刻求偏移。
 - **定位到国外**：`timeZone` 取设备 IANA 时区（`Intl.DateTimeFormat().resolvedOptions().timeZone`），没有做「经纬度 → 时区」反查；若设备时区与定位地不符，钟表时刻会按设备时区计算（地点栏会显示所用时区）。
 - **IP 推测的精度**：两个接口都是免 key 的公开服务，只给到城市级坐标（可能偏差几十公里，VPN / 代理 / 移动网络出口会让它指向机房城市）。经纬度偏差 1° 会让正午偏 4 分钟，所以文案必须保留「城市级，可能不准」；接口失败、超时、返回非 JSON 都必须静默走下一级，不能抛错或卡住页面。免 key 接口随时可能限流或改字段，改 `ipGeo.js` 前先用 `curl -H 'Origin: https://example.com' -D -` 确认 CORS 与字段。PC 版没有浏览器定位兜底，IP 失败就是「PC 版按 IP 推测也未成功」。

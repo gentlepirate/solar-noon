@@ -26,7 +26,8 @@ import { useElementWidth } from '../lib/useElementWidth.js';
  *  - 每段各自标最早 / 最晚；悬停或轻触任意一天，浮层一次列出当天三个时刻。
  *
  * props：days —— 升序的窗口数组，每项含 sunriseLocal / noonLocal / sunsetLocal（极昼极夜时为 null）
- * 以及 isToday / isFuture（由 App 注入）；coarse —— 拖动滑块时抽稀路径；unified —— 纵轴是否同比例尺。
+ * 以及 isToday / isFuture（由 App 注入）；coarse —— 拖动滑块时抽稀路径；unified —— 纵轴是否同比例尺；
+ * viewer / availH —— 横屏放大视图：边距与段标题行更紧凑，三段高度按可用高度 availH 平分，一屏看全。
  */
 const BANDS = [
   { field: 'sunriseLocal', label: '日出', tone: 'rise', empty: '极昼 / 极夜期间没有日出时刻' },
@@ -49,7 +50,7 @@ function textWidthPx(str) {
 /** 拖动滑块时（coarse=true）大窗口的采样上限：超过就隔几天下一个点，松手后恢复全精度 */
 const COARSE_POINTS = 800;
 
-function SolarBandsChart({ days, coarse = false, unified = true }) {
+function SolarBandsChart({ days, coarse = false, unified = true, viewer = false, availH = 0 }) {
   const [hostRef, width] = useElementWidth();
   const [hover, setHover] = useState(null);
   const svgRef = useRef(null);
@@ -69,13 +70,24 @@ function SolarBandsChart({ days, coarse = false, unified = true }) {
   const n = days.length;
   const W = Math.max(240, Math.round(width) || 0);
   const compact = W < 560;
-  const M = compact
-    ? { top: 28, right: 12, bottom: 30, left: 44 }
-    : { top: 34, right: 26, bottom: 34, left: 64 };
+  const M = viewer
+    ? compact
+      ? { top: 20, right: 12, bottom: 22, left: 44 }
+      : { top: 18, right: 20, bottom: 20, left: 56 }
+    : compact
+      ? { top: 28, right: 12, bottom: 30, left: 44 }
+      : { top: 34, right: 26, bottom: 34, left: 64 };
   const iw = W - M.left - M.right;
-  const titleH = compact ? 20 : 22;
-  const bh = compact ? 88 : 112;
-  const gap = compact ? 10 : 14;
+  const titleH = viewer ? 18 : compact ? 20 : 22;
+  const gap = viewer ? (compact ? 8 : 10) : compact ? 10 : 14;
+  // 三段基准高度；横屏放大视图按可用高度 availH 平分（夹在 46 与上限之间），保证三条曲线一屏看全
+  const bhBase = compact ? 88 : 112;
+  const bhCap = viewer ? (compact ? 200 : 112) : bhBase;
+  const room = availH - M.top - M.bottom - BANDS.length * titleH - (BANDS.length - 1) * gap;
+  const bh =
+    viewer && availH > 0
+      ? Math.max(46, Math.min(bhCap, Math.floor(room / BANDS.length)))
+      : bhBase;
   const innerH = BANDS.length * (titleH + bh) + (BANDS.length - 1) * gap;
   const H = M.top + innerH + M.bottom;
 
