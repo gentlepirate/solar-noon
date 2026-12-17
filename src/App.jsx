@@ -21,6 +21,7 @@ import {
 } from './lib/range.js';
 import { IP_CACHE_KEY, fetchIpLocation, isFreshIpCache } from './lib/ipGeo.js';
 import Topbar from './components/Topbar.jsx';
+import InstallPrompt from './components/InstallPrompt.jsx';
 import LocationBar from './components/LocationBar.jsx';
 import Hero from './components/Hero.jsx';
 import TrendSection from './components/TrendSection.jsx';
@@ -179,6 +180,9 @@ export default function App() {
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
+    // 浏览器地址栏 / 安装后的安卓状态栏配色跟随主题
+    const themeMeta = document.querySelector('meta[name="theme-color"]');
+    if (themeMeta) themeMeta.setAttribute('content', theme === 'dark' ? '#0b111b' : '#f6f4ef');
     try {
       localStorage.setItem(THEME_KEY, theme);
     } catch {
@@ -497,6 +501,8 @@ export default function App() {
           </div>
         </footer>
       </main>
+
+      <InstallPrompt />
     </div>
   );
 }

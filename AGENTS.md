@@ -41,8 +41,10 @@ src/lib/                    纯函数层（无 React、无 DOM，全部有单元
 src/App.jsx                 唯一的状态持有者：theme / location / geoStatus / range / tableRange / now
 src/components/             纯展示组件，只接收 props，不取当前时间、不算天文
 src/styles.css              全部样式。颜色、阴影、字体只在顶部 CSS 变量里定义
+public/                     PWA 静态资源（不打包，原样进 dist）：manifest.webmanifest、icons/（192/512 + maskable + apple-touch-icon，icon.svg 为源文件）
+vite.config.js              base './' + react() + serviceWorker()（构建时按内容哈希生成 dist/sw.js，预缓存全部产物）
 docs/                       标签手册：ASTRONOMY.md / DESIGN.md / screenshots/
-index.html                  内联脚本在首帧前恢复 data-theme（避免闪白）
+index.html                  内联脚本在首帧前恢复 data-theme 与 theme-color（避免闪白）；声明 manifest / apple-touch-icon 等 PWA meta
 ```
 
 组件树：
@@ -61,7 +63,8 @@ App
 │  └─ .chart-zoom（zoomed 时挂载，role=dialog）：放大视图，内含 SolarBandsChart(days, unified, viewer, availH)
 ├─ section#table → SectionHead(no, title, meta) + RangeBar(表格自己的一套，无 onDragChange) + DataTable(tableDays)
 ├─ section#theory → SectionHead + Theory(location, days, todayData)
-└─ footer（计算说明）
+├─ footer（计算说明）
+└─ InstallPrompt()                  # 底部「装到桌面」悬浮条（自管状态：只监听 beforeinstallprompt / appinstalled，不接 props）
 ```
 
 ## 4. 数据流（单向）
@@ -121,7 +124,7 @@ Hero / TrendSection / 03 区块（RangeBar + DataTable）/ Theory 只消费上�
 5. **公式同源**：`Hero` 的拆解（经度项 `off − 4×lon`、均时差项 `−eqTime`）与 `Theory` 卡片 D 必须和 `solarDay` 一致；改一处要同步另一处与测试。
 6. **颜色只写在 CSS 变量里**：`styles.css` 顶部 `:root` 与 `:root[data-theme='dark']` 两套。SVG 通过 className 取变量（三段的 `--tone` 在 CSS 里映射到 `--sunrise` / `--accent` / `--sunset`）；渐变 stop 用 `style={{ stopColor: 'var(--sunrise)' }}`（不要写在 SVG 属性字符串里）。
 7. **主题**写在 `<html data-theme="light|dark">`；`index.html` 内联脚本首帧前读 localStorage。
-8. **localStorage keys**：`solar-noon-city-v1`（只存手动选择的城市名；存在它时打开页面**不**自动定位）、`solar-noon-theme-v1`、`solar-noon-range-v1`（走势图窗口）与 `solar-noon-table-range-v1`（逐日数据窗口，格式相同、独立记住）、`solar-noon-band-scale-v1`（合并图纵轴比例尺 `'unified'` | `'individual'`，缺省 `unified`）、`solar-noon-zoom-hint-v1`（`'1'` = 横屏放大视图的「点右上角 ✕ 退出」提示已展示过一次）、`solar-noon-loc-v1`（最近一次定位结果 `{name, lat, lon, timeZone, source, reason, ts}`，7 天内直接复用；PC 上忽略 `source='geo'` 的缓存）、`solar-noon-ip-v1`（IP 坐标缓存 `{lat, lon, city, timeZone, provider, ts}`，12 小时内复用）。
+8. **localStorage keys**：`solar-noon-city-v1`（只存手动选择的城市名；存在它时打开页面**不**自动定位）、`solar-noon-theme-v1`、`solar-noon-range-v1`（走势图窗口）与 `solar-noon-table-range-v1`（逐日数据窗口，格式相同、独立记住）、`solar-noon-band-scale-v1`（合并图纵轴比例尺 `'unified'` | `'individual'`，缺省 `unified`）、`solar-noon-zoom-hint-v1`（`'1'` = 横屏放大视图的「点右上角 ✕ 退出」提示已展示过一次）、`solar-noon-loc-v1`（最近一次定位结果 `{name, lat, lon, timeZone, source, reason, ts}`，7 天内直接复用；PC 上忽略 `source='geo'` 的缓存）、`solar-noon-ip-v1`（IP 坐标缓存 `{lat, lon, city, timeZone, provider, ts}`，12 小时内复用）、`solar-noon-install-dismiss-v1`（`'1'` = 点过「装到桌面」悬浮条的 ✕，不再提示）。
 9. **定位策略**（PC / 手机不同入口，统一落盘缓存）：
    - **PC（`isDesktop()` = `matchMedia('(hover: hover) and (pointer: fine)')`）→ 一律用 IP 推测**，根本不调用 `navigator.geolocation`；成功 `geoStatus='pc'`（文案「PC 版按 IP 推测…」），失败无手动城市时 `'pc-failed'`；
    - **手机 / 平板 → `getCurrentPosition`**（`timeout` 9 s、`maximumAge` 10 分钟）：成功 `applyCoords(..., 'geo')`（`source='geo'`、`geoStatus='ok'`，60 km 内用内置城市名，否则 `'我的位置'`）；被拒 / 失败 / 不支持再走 `locateByIp({ reason: 'fallback' })`，成功 `geoStatus='ok'`（文案「浏览器定位不可用，按 IP 推测…」），全失败 `'failed'` / `'unsupported'`；
@@ -143,6 +146,8 @@ Hero / TrendSection / 03 区块（RangeBar + DataTable）/ Theory 只消费上�
 12. **图表交互**：`onPointerMove`、`onPointerDown`、`onClick` 都绑定 `handleMove`（轻触也要能出浮层）；`onPointerLeave` 清除；浮层打开时监听 `document` 的 `pointerdown`（捕获阶段），点在 `svg` 以外就 `setHover(null)`（手机上点一下别处浮层就消失，桌面点外面也一样）。浮层横向位置由组件夹在图表宽度内（`tipLeft`），CSS 只负责竖直到锚点上方（`translateY(calc(-100% - 14px))`），**不要**再恢复 `.is-left` 翻转或让浮层顶出卡片。
 13. **无障碍基线**：svg 有 `role="img"` + `aria-label`；档位按钮有 `aria-pressed`；滑块有 `aria-label` 与随当前天数变化的 `aria-valuetext`（「前后各 N 天，共 M 天」）；按钮有可读文字或 `aria-label`；表格 `th scope="col"`；滚动容器 `tabIndex={0}` + `role="region"`；焦点样式用 `:focus-visible`；支持 `prefers-reduced-motion`。
 14. **文案与格式**：中文；时间 24 小时制 `HH:MM:SS`；数字用 `font-variant-numeric: tabular-nums`。`null` 的日出日落在表格/统计里显示「—」，不要拿它做算术。文案里不要写死「前 4 周 / 57 天」，一律用 `days.length` / `before` 或档位名。
+
+15. **PWA / 离线**：`public/manifest.webmanifest` + `public/icons/`（`start_url` / `scope` 都是 `./`，相对 manifest 解析，子路径部署自动正确；`display: standalone`；图标含 192/512 与 maskable 各两档，内容必须留在中心 80% 安全区内）。`sw.js` **不入库**，由 `vite.config.js` 的 `serviceWorker()` 插件在 `npm run build` 时按产物内容哈希生成：预缓存 `./` + `SW_STATIC`（manifest 与图标）+ 全部带哈希的 JS/CSS；缓存名 `solar-noon-<hash>` 变化即自动清旧缓存；导航请求联网优先、断网回退缓存首页，同源静态资源缓存优先，**跨域请求（IP 定位）一律不拦截**。新增 `public/` 下需要离线可用的文件时必须同步加进 `SW_STATIC`。`src/main.jsx` 只在 `import.meta.env.PROD` 下注册 `./sw.js`（dev 不注册，避免缓存干扰热更新）。`InstallPrompt` 只在 `beforeinstallprompt` 触发后出现，独立窗口（`display-mode: standalone`）与已点 ✕ 时都不显示；不要改为常驻按钮。App 的 `theme` effect 会同步更新 `<meta name="theme-color">`（浅 `#f6f4ef` / 深 `#0b111b`）。
 
 ## 6. 常见改动怎么下手
 
@@ -197,6 +202,8 @@ Hero / TrendSection / 03 区块（RangeBar + DataTable）/ Theory 只消费上�
 - **格式化**：`signedDurationWords` 用 U+2212「−」而不是 ASCII 连字符，测试与文案都按这个字符比较。
 - **`useElementWidth`**：首帧宽度为 0，图表此时不渲染 svg（容器保留 `minHeight` 防跳动）；SSR 场景不适用（本项目纯客户端渲染）。
 
+- **PWA 安装与离线**：安装条件 = HTTPS（GitHub Pages 满足）+ manifest（name / 192 + 512 图标 / standalone / start_url）+ 带 fetch 处理器的 Service Worker + 用户与页面的互动；无痕模式不触发安装，国产自带浏览器可能只给普通快捷方式（推荐引导用 Chrome / Edge）。Service Worker 只在安全上下文注册，**测离线必须用 `http://localhost` 或 https**（`vite preview` 算 localhost），不能直接用 `file://` 或局域网 http。站点更新后 `sw.js` 哈希变化 → 新 SW `skipWaiting` + `clients.claim`，旧缓存自动删；导航走网络优先，所以在线用户刷新就能拿到新版。线上验收可查 `/manifest.webmanifest`、`/sw.js` 与 `/icons/icon-512.png` 是否 200，并用 `Page.getInstallabilityErrors`（CDP）确认无报错。
+
 ## 9. 提交前自查
 
 - [ ] `npm test` 全绿、`npm run build` 成功
@@ -205,3 +212,4 @@ Hero / TrendSection / 03 区块（RangeBar + DataTable）/ Theory 只消费上�
 - [ ] 浅色/深色、桌面/移动端都检查过
 - [ ] 档位与滑块切换后：图表、表格、范围文案、页脚说明一致（含极值日期、长窗口年份标签、逐年局部极值）
 - [ ] 定位：PC 一律 IP（不调浏览器定位）、手机浏览器定位 → IP 兜底、定位缓存 7 天复用、手动城市不被覆盖；文案与请求行为一致
+- [ ] PWA：`npm run build` 后 `dist/` 里有 `sw.js`（PRECACHE 含 `./` 与全部 assets）、`manifest.webmanifest`、`icons/`；新增 `public/` 离线文件已加入 `SW_STATIC`；装到桌面 / 离线打开实测通过

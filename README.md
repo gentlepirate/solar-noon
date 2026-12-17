@@ -24,6 +24,17 @@ npm test           # 单元测试（Vitest，99 个用例）
 
 构建产物使用相对路径（`base: './'`），`dist/` 可以放到任意静态目录或子路径下。
 
+## 装到手机桌面（PWA）
+
+在线版是一个**可安装的 PWA**：用安卓 Chrome（或 Edge 等支持 PWA 的浏览器）打开 <https://gentlepirate.github.io/solar-noon/>，页面底部会出现「装到桌面 · 安装」悬浮条，点一下再确认即可；也可以从浏览器菜单选「安装应用 / 添加到主屏幕」。装好后桌面多出太阳图标，点开是全屏窗口（没有地址栏），用在应用切换器里就像一个普通 App。首次打开时全部静态资源已由 Service Worker 缓存，**之后断网也能打开和计算**（只有定位会联网）。iOS Safari 没有安装提示条，可用「分享 → 添加到主屏幕」得到类似效果。
+
+实现不依赖第三方库：
+
+- `public/manifest.webmanifest` + `public/icons/`（192 / 512 与 maskable 各两档、apple-touch-icon 180，源文件 `icon.svg`）：应用名、图标、`display: standalone`、主题色。
+- `vite.config.js` 的 `serviceWorker()` 插件：`npm run build` 时按产物内容哈希生成 `dist/sw.js`，预缓存首页、JS / CSS、manifest 与图标；页面导航联网优先、断网回退缓存，同源静态资源缓存优先，跨域请求（IP 定位）不拦截；站点更新后缓存名变化，旧缓存自动清理。
+- `src/main.jsx` 仅生产构建注册 Service Worker（`./sw.js`）。
+- `src/components/InstallPrompt.jsx`：监听 `beforeinstallprompt` 显示底部「装到桌面」悬浮条；点 ✕ 后不再提示（`solar-noon-install-dismiss-v1`）；独立窗口里不显示。
+
 ## 功能
 
 - **01 今日**：今天真太阳正午的钟表时刻（到秒）与计算拆解；「此刻真太阳时」实时秒表、白昼进度条、距下一次真太阳正午的倒计时；日出、日落、昼长、正午太阳高度。
@@ -43,8 +54,9 @@ npm test           # 单元测试（Vitest，99 个用例）
 
 ```text
 solar-noon/
-├─ index.html                 # 入口 HTML；首帧前内联恢复主题，避免闪白
-├─ vite.config.js             # base: './' + @vitejs/plugin-react
+├─ index.html                 # 入口 HTML；首帧前内联恢复主题 + PWA meta（manifest / apple-touch-icon / theme-color）
+├─ vite.config.js             # base: './' + react() + serviceWorker()（构建时生成 sw.js 预缓存全部产物）
+├─ public/                    # 原样进 dist 的 PWA 静态资源：manifest.webmanifest、icons/（192/512 + maskable + apple-touch-icon，icon.svg 为源文件）
 ├─ .github/workflows/deploy.yml # GitHub Pages 自动部署（push main → test → build → Pages）
 ├─ docs/
 │  ├─ ASTRONOMY.md            # 天文公式、单位约定、精度验证记录
@@ -52,7 +64,7 @@ solar-noon/
 │  ├─ GITHUB_PAGES.md         # 部署到 GitHub Pages（建仓库、开 Pages、验收）
 │  └─ screenshots/            # 文档用截图
 ├─ src/
-│  ├─ main.jsx                # React 挂载
+│  ├─ main.jsx                # React 挂载 + 生产环境注册 Service Worker
 │  ├─ App.jsx                 # 唯一的状态持有者 + 数据流编排
 │  ├─ styles.css              # 全部样式；配色只在顶部 CSS 变量里
 │  ├─ components/
@@ -65,6 +77,7 @@ solar-noon/
 │  │  ├─ SolarBandsChart.jsx  # 合并走势图：三段纵轴（日出 / 正午 / 日落），手写 SVG
 │  │  ├─ DataTable.jsx        # 03 逐日数据表（固定行高虚拟滚动）
 │  │  ├─ Theory.jsx           # 04 原理四卡片
+│  │  ├─ InstallPrompt.jsx    # 「装到桌面」悬浮条（PWA，仅浏览器判定可安装时出现）
 │  │  └─ Icons.jsx            # 内联 SVG 图标
 │  └─ lib/                    # 纯函数库 + 对应单元测试（*.test.js）
 │     ├─ astro.js             # 太阳位置 / 均时差 / 正午 / 日出日落
