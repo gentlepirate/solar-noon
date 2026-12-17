@@ -1032,6 +1032,14 @@ a {
   overscroll-behavior: contain;
 }
 
+/* 竖屏且系统不允许锁横屏（已安装的 PWA / iOS 等）：整屏浮层转 90° 仍按横屏排版（宽高与 transform 由内联样式给） */
+.chart-zoom.is-rotated {
+  inset: auto;
+  left: 0;
+  top: 0;
+  transform-origin: top left;
+}
+
 .chart-zoom-head {
   display: flex;
   align-items: center;

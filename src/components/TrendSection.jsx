@@ -41,6 +41,15 @@ function isStandaloneMode() {
   }
 }
 
+/** 粗指针（手机 / 平板）：系统不允许锁横屏时，用 CSS 把浮层转 90° 按横屏排版 */
+function isCoarsePointer() {
+  try {
+    return window.matchMedia('(pointer: coarse)').matches;
+  } catch {
+    return false;
+  }
+}
+
 function ScaleSeg({ scaleMode, onScaleModeChange }) {
   return (
     <div className="scale-seg" role="group" aria-label="三段纵轴比例尺">
@@ -116,14 +125,32 @@ function TrendSection({
   const [zoomed, setZoomed] = useState(false);
   const fsEntered = useRef(false); // 是否真的进入过全屏（独立窗口里 requestFullscreen 可能不算数）
   const zoomHistory = useRef(false); // 放大视图是否压过一条历史记录（返回键先关视图）
+  const [rotateFallback, setRotateFallback] = useState(false); // 锁横屏失败 → CSS 旋转浮层模拟横屏
+  const [viewport, setViewport] = useState(() => ({ w: window.innerWidth, h: window.innerHeight }));
   const [bodyRef, bodyW, bodyH] = useElementSize();
   // 竖屏 vs 横屏按放大视图内容区的实测宽高判断（不依赖 @media (orientation)，内嵌浏览器也准）
   const landscape = bodyW > bodyH;
+  const portraitViewport = viewport.h > viewport.w;
+  // 竖屏 + 锁横屏失败 + 粗指针（手机 / 平板）→ 把整屏浮层转 90°：内容按横屏排版（宽 = 视口高），
+  // 用户把手机转过去（或系统自动旋转）后视口变成横屏，rotated 自动变 false 回到正常排版
+  const rotated = zoomed && rotateFallback && portraitViewport && isCoarsePointer();
+
+  // 视口尺寸（窗口 / 屏幕方向变化时更新）
+  useEffect(() => {
+    const onResize = () => setViewport({ w: window.innerWidth, h: window.innerHeight });
+    window.addEventListener('resize', onResize);
+    window.addEventListener('orientationchange', onResize);
+    return () => {
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('orientationchange', onResize);
+    };
+  }, []);
   const exitHintSeen = useRef(readZoomHintSeen());
   const [exitHintVisible, setExitHintVisible] = useState(false);
 
   const openZoom = useCallback(() => {
     setZoomed(true);
+    setRotateFallback(false);
     fsEntered.current = false;
 
     // 压一条历史记录：安卓返回键 / 浏览器后退先关掉放大视图，而不是直接退出应用（装成 PWA 后尤其需要）
@@ -136,16 +163,48 @@ function TrendSection({
       /* ignore */
     }
 
+    // 尝试锁横屏；失败 / 不支持 / 500ms 内没锁上 → rotateFallback（浮层用 CSS 转 90° 按横屏排版）
+    const lockLandscape = () => {
+      let lockPromise = null;
+      try {
+        const so = window.screen && window.screen.orientation;
+        if (so && so.lock) lockPromise = so.lock('landscape');
+      } catch {
+        lockPromise = null;
+      }
+      if (!lockPromise || !lockPromise.then) {
+        setRotateFallback(true);
+        return;
+      }
+      let done = false;
+      const timer = setTimeout(() => {
+        if (!done) {
+          done = true;
+          setRotateFallback(true);
+        }
+      }, 500);
+      lockPromise.then(
+        () => {
+          done = true;
+          clearTimeout(timer);
+        },
+        () => {
+          done = true;
+          clearTimeout(timer);
+          setRotateFallback(true);
+        },
+      );
+    };
+
     try {
       if (isStandaloneMode()) {
         // 已安装的独立窗口本身就没有浏览器栏，不再请求 Fullscreen：部分安卓 Chrome 的 WebAPK 窗口里
         // requestFullscreen 会被拒绝或进入后立刻退出，发来的 fullscreenchange 会把刚打开的放大视图秒关。
-        // 这里只尝试锁横屏（不支持就靠「把手机横过来」提示，浮层照常显示）。
-        const so = window.screen && window.screen.orientation;
-        if (so && so.lock) so.lock('landscape').catch(() => {});
+        // 直接尝试锁横屏；独立窗口里通常不允许非全屏锁方向，锁不上就走 CSS 旋转横排。
+        lockLandscape();
         return;
       }
-      // 普通网页：先全屏再锁横屏（iOS Safari 不支持这两个 API 时静默跳过，浮层照常铺满视口）
+      // 普通网页：先全屏再锁横屏（iOS Safari 不支持这两个 API 时走 CSS 旋转横排）
       const p = document.documentElement.requestFullscreen
         ? document.documentElement.requestFullscreen()
         : null;
@@ -154,16 +213,13 @@ function TrendSection({
           // 没有真正进入全屏就不算数（避免把之后收到的 fullscreenchange 误当成「用户退出了全屏」）
           if (!document.fullscreenElement) return;
           fsEntered.current = true;
-          try {
-            const so = window.screen && window.screen.orientation;
-            if (so && so.lock) so.lock('landscape').catch(() => {});
-          } catch {
-            /* ignore */
-          }
-        }).catch(() => {});
+          lockLandscape();
+        }).catch(() => lockLandscape());
+      } else {
+        lockLandscape();
       }
     } catch {
-      /* ignore */
+      lockLandscape();
     }
   }, []);
 
@@ -270,7 +326,21 @@ function TrendSection({
       </div>
 
       {zoomed && (
-        <div className="chart-zoom" role="dialog" aria-modal="true" aria-label="横屏放大查看走势图">
+        <div
+          className={`chart-zoom${rotated ? ' is-rotated' : ''}`}
+          style={
+            rotated
+              ? {
+                  width: viewport.h,
+                  height: viewport.w,
+                  transform: `translateX(${viewport.w}px) rotate(90deg)`,
+                }
+              : undefined
+          }
+          role="dialog"
+          aria-modal="true"
+          aria-label="横屏放大查看走势图"
+        >
           <div className="chart-zoom-head">
             <span className="chart-zoom-title">同一天的三个时刻</span>
             <ScaleSeg scaleMode={scaleMode} onScaleModeChange={onScaleModeChange} />
