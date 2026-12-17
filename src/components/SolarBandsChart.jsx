@@ -72,23 +72,27 @@ function SolarBandsChart({ days, coarse = false, unified = false, viewer = false
   const compact = W < 560;
   const M = viewer
     ? compact
-      ? { top: 20, right: 12, bottom: 22, left: 44 }
-      : { top: 18, right: 20, bottom: 20, left: 56 }
+      ? { top: 20, right: 10, bottom: 22, left: 44 }
+      : { top: 22, right: 16, bottom: 24, left: 58 }
     : compact
       ? { top: 28, right: 12, bottom: 30, left: 44 }
       : { top: 34, right: 26, bottom: 34, left: 64 };
   const iw = W - M.left - M.right;
-  const titleH = viewer ? 18 : compact ? 20 : 22;
-  const gap = viewer ? (compact ? 8 : 10) : compact ? 10 : 14;
-  // 三段基准高度；横屏放大视图按可用高度 availH 平分（夹在 46 与上限之间），保证三条曲线一屏看全
+  // 横屏放大视图：三段各放进一张圆角面板（面板顶部一行：色点 + 段名 + 纵轴范围），段与段之间留出间隙
+  const panelPadB = viewer ? 7 : 0;
+  const panelInsetX = viewer ? 6 : 0;
+  const titleH = viewer ? 22 : compact ? 20 : 22;
+  const gap = viewer ? (compact ? 6 : 8) : compact ? 10 : 14;
+  // 三段基准高度；横屏放大视图按可用高度 availH 平分（夹在 44 与上限之间），保证三条曲线一屏看全
   const bhBase = compact ? 88 : 112;
   const bhCap = viewer ? (compact ? 200 : 112) : bhBase;
-  const room = availH - M.top - M.bottom - BANDS.length * titleH - (BANDS.length - 1) * gap;
+  const room =
+    availH - M.top - M.bottom - BANDS.length * (titleH + panelPadB) - (BANDS.length - 1) * gap;
   const bh =
     viewer && availH > 0
-      ? Math.max(46, Math.min(bhCap, Math.floor(room / BANDS.length)))
+      ? Math.max(44, Math.min(bhCap, Math.floor(room / BANDS.length)))
       : bhBase;
-  const innerH = BANDS.length * (titleH + bh) + (BANDS.length - 1) * gap;
+  const innerH = BANDS.length * (titleH + bh + panelPadB) + (BANDS.length - 1) * gap;
   const H = M.top + innerH + M.bottom;
 
   // 所有 hooks 已调用完，之后可以条件返回
@@ -113,7 +117,7 @@ function SolarBandsChart({ days, coarse = false, unified = false, viewer = false
     const top = cursor;
     const plotTop = top + titleH;
     const base = plotTop + bh;
-    cursor = base + gap;
+    cursor = base + panelPadB + gap;
 
     const pts = [];
     let minV = Infinity;
@@ -231,8 +235,8 @@ function SolarBandsChart({ days, coarse = false, unified = false, viewer = false
               ))}
             </defs>
 
-            {/* 未来区域淡底（横跨三段） */}
-            {todayIdx < last && (
+            {/* 未来区域淡底：普通视图横跨三段；放大视图按面板逐段画（不跨面板间隙） */}
+            {!viewer && todayIdx < last && (
               <rect
                 x={X(todayIdx)}
                 y={bands[0].plotTop}
@@ -244,6 +248,7 @@ function SolarBandsChart({ days, coarse = false, unified = false, viewer = false
 
             {bands.map((b, bi) => {
               const titleY = b.top + titleH / 2 - 1;
+              const headMid = b.top + titleH / 2 - 2; // 面板段头行中线（略上移，和纵轴最上面的刻度错开）
               const grid = b.scale ? b.scale.ticks : [];
               const ptsAll = [];
               if (b.scale) {
@@ -291,18 +296,50 @@ function SolarBandsChart({ days, coarse = false, unified = false, viewer = false
                 // 全局极值最优先，其余按日期从左到右；放不下的局部标签丢弃，避免叠字
                 candidates.sort((a, c) => (a.global === c.global ? a.i - c.i : a.global ? -1 : 1));
                 const placed = [];
+                const plotRight = M.left + iw;
                 for (const ex of candidates) {
                   const x = X(ex.i);
                   const y = Y(b, ex.v);
-                  const below = ex.kind === 'min';
-                  let ty = y + (below ? 17 : -9);
-                  if (below && ty > b.base - 3) ty = y - 9;
-                  if (!below && ty < b.plotTop + 10) ty = y + 17;
                   // 只显示「时刻 · 日期」，不再写「最早 / 最晚」（最低点标签在下方、最高点在上方）
                   const text = `${fmtOf(b, ex.v)} · ${extDate(days[ex.i])}`;
                   // 按标签估算宽度贴近边界时向内对齐，避免文字出界
                   const tw = textWidthPx(text);
-                  const plotRight = M.left + iw;
+
+                  // 放大视图里的全局极值：做成小圆角标签（chip），优先放在点的上方 / 下方空白侧，
+                  // 并夹在面板内 —— 不压曲线、不顶出边界
+                  if (viewer && ex.global) {
+                    const chipPad = 6;
+                    const cw = tw + chipPad * 2;
+                    const ch = 19;
+                    let isBelow = ex.kind === 'min';
+                    if (isBelow && y + ch + 5 > b.base - 2) isBelow = false;
+                    else if (!isBelow && y - ch - 4 < b.plotTop + 2) isBelow = true;
+                    const chipTop = Math.max(
+                      b.plotTop + 2,
+                      Math.min(b.base - 2 - ch, isBelow ? y + 5 : y - ch - 4),
+                    );
+                    const chipLeft = Math.max(
+                      M.left + 2,
+                      Math.min(plotRight - cw - 2, x - cw / 2),
+                    );
+                    placed.push({ left: chipLeft, right: chipLeft + cw, top: chipTop, bottom: chipTop + ch });
+                    extrema.push({
+                      ...ex,
+                      x,
+                      y,
+                      text,
+                      chip: { left: chipLeft, top: chipTop, w: cw, h: ch },
+                      tx: chipLeft + chipPad,
+                      ty: chipTop + 13.5,
+                    });
+                    continue;
+                  }
+
+                  // 其他（普通视图 / 放大视图里的逐年局部极值）：文字 + 底色描边
+                  const below = ex.kind === 'min';
+                  let ty = y + (below ? 17 : -9);
+                  if (below && ty > b.base - 3) ty = y - 9;
+                  if (!below && ty < b.plotTop + 10) ty = y + 17;
                   let anchor = 'middle';
                   let tx = x;
                   if (x + tw / 2 > plotRight) {
@@ -316,23 +353,69 @@ function SolarBandsChart({ days, coarse = false, unified = false, viewer = false
                   const box = { left: left - 4, right: left + tw + 4, top: ty - 11, bottom: ty + 3 };
                   if (!ex.global && placed.some((k) => overlapBox(box, k))) continue;
                   placed.push(box);
-                  extrema.push({ ...ex, x, y, tx, ty, anchor, text });
+                  extrema.push({ ...ex, x, y, tx, ty, anchor, text, chip: null });
                 }
               }
 
               return (
                 <g key={b.field}>
-                  {/* 段的上下边界 */}
-                  <line x1={M.left} x2={M.left + iw} y1={b.plotTop} y2={b.plotTop} className="band-edge" />
-                  {bi < BANDS.length - 1 && (
-                    <line x1={M.left} x2={M.left + iw} y1={b.base} y2={b.base} className="band-edge" />
-                  )}
+                  {viewer ? (
+                    <>
+                      {/* 放大视图：每段一张圆角面板 */}
+                      <rect
+                        x={panelInsetX}
+                        y={b.top}
+                        width={W - panelInsetX * 2}
+                        height={titleH + bh + panelPadB}
+                        rx={14}
+                        className="band-panel"
+                      />
+                      {/* 未来区域淡底（按段） */}
+                      {todayIdx < last && (
+                        <rect
+                          x={X(todayIdx)}
+                          y={b.plotTop}
+                          width={M.left + iw - X(todayIdx)}
+                          height={bh}
+                          className="future-zone"
+                        />
+                      )}
+                      {/* 段头：色点 + 段名（左）· 纵轴范围（右） */}
+                      <circle
+                        cx={20}
+                        cy={headMid}
+                        r={4}
+                        className={`band-dot-fill tone-${b.tone}`}
+                      />
+                      <text x={30} y={headMid} className="band-name">
+                        {b.label}
+                      </text>
+                      {b.scale && (
+                        <text
+                          x={W - panelInsetX - 14}
+                          y={headMid}
+                          textAnchor="end"
+                          className="band-range"
+                        >
+                          {fmtHM(b.scale.yMin)} – {fmtHM(b.scale.yMax)}
+                        </text>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      {/* 段的上下边界 */}
+                      <line x1={M.left} x2={M.left + iw} y1={b.plotTop} y2={b.plotTop} className="band-edge" />
+                      {bi < BANDS.length - 1 && (
+                        <line x1={M.left} x2={M.left + iw} y1={b.base} y2={b.base} className="band-edge" />
+                      )}
 
-                  {/* 段标题行只剩右侧纵轴范围（段名由图例给出） */}
-                  {!compact && b.scale && (
-                    <text x={M.left + iw} y={titleY + 1} textAnchor="end" className="band-range">
-                      纵轴 {fmtHM(b.scale.yMin)} – {fmtHM(b.scale.yMax)}
-                    </text>
+                      {/* 段标题行只剩右侧纵轴范围（段名由图例给出） */}
+                      {!compact && b.scale && (
+                        <text x={M.left + iw} y={titleY + 1} textAnchor="end" className="band-range">
+                          纵轴 {fmtHM(b.scale.yMin)} – {fmtHM(b.scale.yMax)}
+                        </text>
+                      )}
+                    </>
                   )}
 
                   {/* 网格与纵轴刻度 */}
@@ -364,29 +447,46 @@ function SolarBandsChart({ days, coarse = false, unified = false, viewer = false
                       )}
 
                       {/* 最早 / 最晚（全局 + 逐年局部） */}
-                      {extrema.map((ex) => (
-                        <g key={`${ex.kind}${ex.i}`}>
-                          <circle
-                            cx={ex.x}
-                            cy={ex.y}
-                            r={ex.global ? 3 : 2.2}
-                            className={`band-dot tone-${b.tone}${ex.global ? '' : ' is-local'}`}
-                          />
-                          <text
-                            x={ex.tx}
-                            y={ex.ty}
-                            textAnchor={ex.anchor}
-                            className={`point-label${ex.global ? '' : ' is-local'}`}
-                          >
-                            {ex.text}
-                          </text>
-                        </g>
-                      ))}
+                      {extrema.map((ex) =>
+                        ex.chip ? (
+                          <g key={`${ex.kind}${ex.i}`}>
+                            <circle cx={ex.x} cy={ex.y} r={3} className={`band-dot tone-${b.tone}`} />
+                            <rect
+                              x={ex.chip.left}
+                              y={ex.chip.top}
+                              width={ex.chip.w}
+                              height={ex.chip.h}
+                              rx={6}
+                              className="point-chip"
+                            />
+                            <text x={ex.tx} y={ex.ty} className="point-label is-chip">
+                              {ex.text}
+                            </text>
+                          </g>
+                        ) : (
+                          <g key={`${ex.kind}${ex.i}`}>
+                            <circle
+                              cx={ex.x}
+                              cy={ex.y}
+                              r={ex.global ? 3 : 2.2}
+                              className={`band-dot tone-${b.tone}${ex.global ? '' : ' is-local'}`}
+                            />
+                            <text
+                              x={ex.tx}
+                              y={ex.ty}
+                              textAnchor={ex.anchor}
+                              className={`point-label${ex.global ? '' : ' is-local'}`}
+                            >
+                              {ex.text}
+                            </text>
+                          </g>
+                        ),
+                      )}
                     </>
                   )}
 
-                  {/* 段间断轴：虚线 + 双斜线符号（中间的时段被压缩省略） */}
-                  {bi < BANDS.length - 1 && (
+                  {/* 段间断轴：虚线 + 双斜线符号（中间的时段被压缩省略）；放大视图用独立面板分隔，不再画 */}
+                  {!viewer && bi < BANDS.length - 1 && (
                     <g aria-hidden="true">
                       <line
                         x1={M.left}
@@ -417,7 +517,12 @@ function SolarBandsChart({ days, coarse = false, unified = false, viewer = false
                 </g>
               );
             })}
-            <text x={X(todayIdx)} y={M.top - 10} textAnchor="middle" className="today-tag">
+            <text
+              x={X(todayIdx)}
+              y={M.top - (viewer ? 7 : 10)}
+              textAnchor="middle"
+              className="today-tag"
+            >
               今天
             </text>
 
@@ -425,10 +530,16 @@ function SolarBandsChart({ days, coarse = false, unified = false, viewer = false
             <line x1={M.left} x2={M.left + iw} y1={bottomBase} y2={bottomBase} className="axis-line" />
             {xTicks.map((i) => (
               <g key={`x${i}`}>
-                <line x1={X(i)} x2={X(i)} y1={bottomBase} y2={bottomBase + 4} className="tick" />
+                <line
+                  x1={X(i)}
+                  x2={X(i)}
+                  y1={bottomBase}
+                  y2={bottomBase + (viewer ? 3 : 4)}
+                  className="tick"
+                />
                 <text
                   x={X(i)}
-                  y={bottomBase + 21}
+                  y={bottomBase + (viewer ? 19 : 21)}
                   textAnchor={xAnchor(i)}
                   className={`axis-text x-label${days[i].isToday ? ' is-today' : ''}`}
                 >

@@ -1026,7 +1026,7 @@ a {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 8px 10px 10px;
+  padding: 10px 12px 12px;
   background: var(--bg);
   overflow: hidden;
   overscroll-behavior: contain;
@@ -1272,6 +1272,37 @@ a {
   font-size: 11.5px;
   dominant-baseline: middle;
   font-variant-numeric: tabular-nums;
+}
+
+/* ---- 放大视图专属：三段各自一张圆角面板 + 段头（色点 + 段名 + 右侧纵轴范围） + 极值胶囊标签 ---- */
+.chart-svg .band-panel {
+  fill: var(--bg-elev);
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.chart-svg .band-dot-fill {
+  fill: var(--tone);
+}
+
+.chart-svg .band-name {
+  fill: var(--ink-2);
+  font-size: 12px;
+  font-weight: 600;
+  dominant-baseline: middle;
+}
+
+/* 放大视图里的全局极值：小圆角标签，压得住曲线 / 网格又不像粗描边那么吵 */
+.chart-svg .point-chip {
+  fill: var(--bg);
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.chart-svg .point-label.is-chip {
+  fill: var(--ink);
+  font-size: 11.5px;
+  stroke: none;
 }
 
 .chart-svg .band-empty {
