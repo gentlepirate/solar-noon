@@ -315,8 +315,9 @@ describe('bandScales', () => {
     { min: 975, max: 997 }, // 日落 16:15–16:37
   ];
 
-  it('默认（同比例尺）与 commonBandScales 结果一致', () => {
-    expect(bandScales(ranges)).toEqual(commonBandScales(ranges));
+  it('默认（各自放大）与 individual 一致；unified 与 commonBandScales 一致', () => {
+    expect(bandScales(ranges)).toEqual(bandScales(ranges, { mode: 'individual' }));
+    expect(bandScales(ranges, { mode: 'unified' })).toEqual(commonBandScales(ranges));
   });
 
   it("'individual'：每段按自己的数据范围取整（恢复旧版各自放大）", () => {

@@ -15,19 +15,31 @@ function readZoomHintSeen() {
   }
 }
 
-/** 纵轴比例尺的两种模式（用户可在图表卡片右上角一键切换） */
+/** 纵轴比例尺的两种模式（用户可在图表卡片右上角一键切换；默认各自放大） */
 const SCALE_MODES = [
-  {
-    id: 'unified',
-    label: '同比例尺',
-    title: '三段纵轴共用同一把比例尺：跨度与刻度步长相同，同样的分钟数在三段里高度一样',
-  },
   {
     id: 'individual',
     label: '各自放大',
     title: '每段按自己的数据范围单独取刻度，各自的起伏拉得更开',
   },
+  {
+    id: 'unified',
+    label: '同比例尺',
+    title: '三段纵轴共用同一把比例尺：跨度与刻度步长相同，同样的分钟数在三段里高度一样',
+  },
 ];
+
+/** 是否运行在已安装的独立窗口里（PWA / iOS 主屏幕应用） */
+function isStandaloneMode() {
+  try {
+    return (
+      window.matchMedia('(display-mode: standalone)').matches ||
+      window.navigator.standalone === true
+    );
+  } catch {
+    return false;
+  }
+}
 
 function ScaleSeg({ scaleMode, onScaleModeChange }) {
   return (
@@ -91,7 +103,7 @@ function TrendSection({
   presetId,
   onPresetChange,
   onSideDaysChange,
-  scaleMode = 'unified',
+  scaleMode = 'individual',
   onScaleModeChange,
 }) {
   // 拖动期间让图表用抽稀路径（大窗口省掉每帧几千段路径），停手 160ms 后恢复全精度
@@ -102,6 +114,8 @@ function TrendSection({
   }, []);
 
   const [zoomed, setZoomed] = useState(false);
+  const fsEntered = useRef(false); // 是否真的进入过全屏（独立窗口里 requestFullscreen 可能不算数）
+  const zoomHistory = useRef(false); // 放大视图是否压过一条历史记录（返回键先关视图）
   const [bodyRef, bodyW, bodyH] = useElementSize();
   // 竖屏 vs 横屏按放大视图内容区的实测宽高判断（不依赖 @media (orientation)，内嵌浏览器也准）
   const landscape = bodyW > bodyH;
@@ -110,11 +124,36 @@ function TrendSection({
 
   const openZoom = useCallback(() => {
     setZoomed(true);
-    // 先全屏再锁横屏（iOS Safari 不支持这两个 API 时静默跳过，浮层照常铺满视口）
+    fsEntered.current = false;
+
+    // 压一条历史记录：安卓返回键 / 浏览器后退先关掉放大视图，而不是直接退出应用（装成 PWA 后尤其需要）
     try {
-      const p = document.documentElement.requestFullscreen ? document.documentElement.requestFullscreen() : null;
+      if (!zoomHistory.current) {
+        window.history.pushState({ solarNoonZoom: true }, '');
+        zoomHistory.current = true;
+      }
+    } catch {
+      /* ignore */
+    }
+
+    try {
+      if (isStandaloneMode()) {
+        // 已安装的独立窗口本身就没有浏览器栏，不再请求 Fullscreen：部分安卓 Chrome 的 WebAPK 窗口里
+        // requestFullscreen 会被拒绝或进入后立刻退出，发来的 fullscreenchange 会把刚打开的放大视图秒关。
+        // 这里只尝试锁横屏（不支持就靠「把手机横过来」提示，浮层照常显示）。
+        const so = window.screen && window.screen.orientation;
+        if (so && so.lock) so.lock('landscape').catch(() => {});
+        return;
+      }
+      // 普通网页：先全屏再锁横屏（iOS Safari 不支持这两个 API 时静默跳过，浮层照常铺满视口）
+      const p = document.documentElement.requestFullscreen
+        ? document.documentElement.requestFullscreen()
+        : null;
       if (p && p.then) {
         p.then(() => {
+          // 没有真正进入全屏就不算数（避免把之后收到的 fullscreenchange 误当成「用户退出了全屏」）
+          if (!document.fullscreenElement) return;
+          fsEntered.current = true;
           try {
             const so = window.screen && window.screen.orientation;
             if (so && so.lock) so.lock('landscape').catch(() => {});
@@ -130,6 +169,15 @@ function TrendSection({
 
   const closeZoom = useCallback(() => {
     setZoomed(false);
+    fsEntered.current = false;
+    if (zoomHistory.current) {
+      zoomHistory.current = false;
+      try {
+        window.history.back();
+      } catch {
+        /* ignore */
+      }
+    }
     try {
       if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
     } catch {
@@ -137,7 +185,7 @@ function TrendSection({
     }
   }, []);
 
-  // 放大视图打开时：锁住页面滚动，支持 Esc 关闭；用户用系统返回退出全屏时同步关闭
+  // 放大视图打开时：锁住页面滚动，支持 Esc / 系统返回关闭
   useEffect(() => {
     if (!zoomed) return undefined;
     const prevOverflow = document.body.style.overflow;
@@ -146,14 +194,22 @@ function TrendSection({
       if (e.key === 'Escape') closeZoom();
     };
     const onFs = () => {
-      if (!document.fullscreenElement) setZoomed(false);
+      // 只有确实进过全屏、随后退出全屏（系统返回 / 下拉退出）才关闭；没进过全屏时的 fullscreenchange 一律忽略
+      if (fsEntered.current && !document.fullscreenElement) closeZoom();
+    };
+    const onPop = () => {
+      // 历史记录已被浏览器弹掉（返回键 / 后退）：直接关浮层，不再 history.back()
+      zoomHistory.current = false;
+      closeZoom();
     };
     document.addEventListener('keydown', onKey);
     document.addEventListener('fullscreenchange', onFs);
+    window.addEventListener('popstate', onPop);
     return () => {
       document.body.style.overflow = prevOverflow;
       document.removeEventListener('keydown', onKey);
       document.removeEventListener('fullscreenchange', onFs);
+      window.removeEventListener('popstate', onPop);
     };
   }, [zoomed, closeZoom]);
 
@@ -174,7 +230,7 @@ function TrendSection({
     return () => clearTimeout(timer);
   }, [zoomed, landscape]);
 
-  const unified = scaleMode !== 'individual';
+  const unified = scaleMode === 'unified';
   const meta = unified ? '纵轴：三段同比例尺 · 横轴：日期' : '纵轴：三段各自放大 · 横轴：日期';
 
   return (

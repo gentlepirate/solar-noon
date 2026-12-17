@@ -54,12 +54,12 @@ function saveRange(next, key = RANGE_KEY) {
   }
 }
 
-/** 合并图纵轴比例尺：'unified'（三段同比例尺，默认）| 'individual'（各段各自放大） */
+/** 合并图纵轴比例尺：'individual'（各段各自放大，默认）| 'unified'（三段同比例尺） */
 function readScaleMode() {
   try {
-    return localStorage.getItem(SCALE_KEY) === 'individual' ? 'individual' : 'unified';
+    return localStorage.getItem(SCALE_KEY) === 'unified' ? 'unified' : 'individual';
   } catch {
-    return 'unified';
+    return 'individual';
   }
 }
 
@@ -314,9 +314,9 @@ export default function App() {
 
   const toggleTheme = useCallback(() => setTheme((t) => (t === 'light' ? 'dark' : 'light')), []);
 
-  /** 合并图纵轴比例尺模式：三段同比例尺 ↔ 各自放大（记住选择） */
+  /** 合并图纵轴比例尺模式：各自放大 ↔ 三段同比例尺（记住选择） */
   const changeScaleMode = useCallback((mode) => {
-    const next = mode === 'individual' ? 'individual' : 'unified';
+    const next = mode === 'unified' ? 'unified' : 'individual';
     setScaleMode(next);
     try {
       localStorage.setItem(SCALE_KEY, next);

@@ -18,8 +18,8 @@ import { useElementWidth } from '../lib/useElementWidth.js';
  * 各自的时刻窗口（从下到上按时间顺序：日出 → 真太阳正午 → 日落，三段等高）：
  *  - 纵轴比例尺有两种模式（unified）：
  *      true  = 三段共用同一把尺子（bandScales 的 unified：跨度与刻度步长完全相同），
- *              同样的分钟数在三段里对应同样高度，可以直接比较起伏幅度（默认）；
- *      false = 每段按自己的数据范围单独取整放大（bandScales 的 individual，旧版行为）；
+ *              同样的分钟数在三段里对应同样高度，可以直接比较起伏幅度；
+ *      false = 每段按自己的数据范围单独取整放大（bandScales 的 individual，默认）；
  *  - 段与段之间画虚线 + 断轴符号，表示中间的时段被压缩省略（不按时间比例）；
  *  - 横轴共用日期，今天居中并用一条竖线贯穿三段；
  *  - 已发生部分实线 + 面积，今天之后用虚线点 + 淡色（天文推算）；
@@ -50,7 +50,7 @@ function textWidthPx(str) {
 /** 拖动滑块时（coarse=true）大窗口的采样上限：超过就隔几天下一个点，松手后恢复全精度 */
 const COARSE_POINTS = 800;
 
-function SolarBandsChart({ days, coarse = false, unified = true, viewer = false, availH = 0 }) {
+function SolarBandsChart({ days, coarse = false, unified = false, viewer = false, availH = 0 }) {
   const [hostRef, width] = useElementWidth();
   const [hover, setHover] = useState(null);
   const svgRef = useRef(null);

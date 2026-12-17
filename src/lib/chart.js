@@ -302,14 +302,14 @@ export function commonBandScales(ranges, { padMin = 0.8, target = 2.9, candidate
 
 /**
  * 三段纵轴比例尺的两种模式：
- *  - 'unified'（默认）：三段共用同一把尺子（commonBandScales），跨度与步长相同；
- *  - 'individual'：每段按自己的数据范围单独取整（niceScale），旧版行为。
+ *  - 'individual'（默认）：每段按自己的数据范围单独取整（niceScale）；
+ *  - 'unified'：三段共用同一把尺子（commonBandScales），跨度与步长相同。
  * 参数 padMin / target 与 candidates 两种模式共用；null 段（极昼 / 极夜）原样返回 null。
  * @param {({min:number, max:number}|null)[]} ranges
  * @param {{mode?:'unified'|'individual', padMin?:number, target?:number, candidates?:number[]}} opts
  */
-export function bandScales(ranges, { mode = 'unified', padMin = 0.8, target = 2.9, candidates = [1, 2, 5, 10, 15, 20, 30, 60, 120] } = {}) {
-  if (mode !== 'individual') return commonBandScales(ranges, { padMin, target, candidates });
+export function bandScales(ranges, { mode = 'individual', padMin = 0.8, target = 2.9, candidates = [1, 2, 5, 10, 15, 20, 30, 60, 120] } = {}) {
+  if (mode === 'unified') return commonBandScales(ranges, { padMin, target, candidates });
   return ranges.map((r) => {
     if (!r || !Number.isFinite(r.min) || !Number.isFinite(r.max)) return null;
     const pad = Math.max(padMin, (r.max - r.min) * 0.04);

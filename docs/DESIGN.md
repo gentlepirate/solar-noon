@@ -27,7 +27,7 @@ App
 │  ├─ RangeBar(sideDays, presetId, onPresetChange, onSideDaysChange, onDragChange)
 │  │     └─ .range-bar：.range-row（14 个 .range-btn，aria-pressed 标当前档）
 │  │                  + .range-row-slider（.range-end ×2 + input.range-slider + .range-meta）
-│  ├─ .chart-head：.chart-head-title（h3「同一天的三个时刻」+ .scale-seg 同比例尺 / 各自放大）+ .chart-head-meta（.legend + .chart-zoom-btn「放大」，仅 ≤720px）
+│  ├─ .chart-head：.chart-head-title（h3「同一天的三个时刻」+ .scale-seg 各自放大 / 同比例尺）+ .chart-head-meta（.legend + .chart-zoom-btn「放大」，仅 ≤720px）
 │  ├─ SolarBandsChart(days, coarse, unified)
 │  │  └─ 三段 `BANDS`：sunriseLocal(日出/rise) · noonLocal(真太阳正午/noon) · sunsetLocal(日落/set)
 │  └─ .chart-zoom（zoomed 时挂载的整屏浮层，role="dialog"）：.chart-zoom-head（标题 + .scale-seg + ✕）+ .chart-zoom-hint + .chart-zoom-body → SolarBandsChart(days, unified, viewer, availH)
@@ -36,7 +36,7 @@ App
 └─ footer
 ```
 
-状态全部在 `App`：`theme`、`location`、`geoStatus`、`range`、`tableRange`（各 `{ before, after, presetId }`，分别对应走势图与逐日数据）、`scaleMode`（`'unified' | 'individual'`，合并图纵轴比例尺）、`now`。子组件只读 props；`TrendSection`、`RangeBar`、`SolarBandsChart`、`DataTable` 用 `React.memo`，避免每秒跳动重渲染长表格与曲线。
+状态全部在 `App`：`theme`、`location`、`geoStatus`、`range`、`tableRange`（各 `{ before, after, presetId }`，分别对应走势图与逐日数据）、`scaleMode`（`'individual' | 'unified'`，合并图纵轴比例尺，默认 `individual`）、`now`。子组件只读 props；`TrendSection`、`RangeBar`、`SolarBandsChart`、`DataTable` 用 `React.memo`，避免每秒跳动重渲染长表格与曲线。
 `SectionHead` 的 `no` 是两位字符串（"01"…"04"），新块顺序递增。
 
 ## 3. 设计变量（`src/styles.css` 顶部）
@@ -76,17 +76,17 @@ App
 | 纵轴刻度目标段数（传给 `commonBandScales` 的 `target`） | 2.9 | 2.1 |
 | 纵轴垫高 `padMin` / 数据跨度 4% 取大 | 0.8 分钟 | 0.5 分钟 |
 | 段标题右侧范围提示 | 显示「纵轴 06:30 – 07:30」 | 隐藏（省宽度） |
-| 纵轴比例尺切换（`.scale-seg`） | 标题右侧：同比例尺 / 各自放大，按钮 4px 11px、字号 11.5px | 同左，按钮 4px 9px、字号 11px |
+| 纵轴比例尺切换（`.scale-seg`） | 标题右侧：各自放大 / 同比例尺，按钮 4px 11px、字号 11.5px | 同左，按钮 4px 9px、字号 11px |
 | 横屏放大视图（`viewer`） | 外边距 top 18 / bottom 20 / left 56 / right 20，标题行 18，段间距 10，段高 `bh = clamp(46, 112, (availH − 固定) / 3)` | top 20 / bottom 22 / left 44 / right 12，标题行 18，段间距 8，上限 200 |
 
 **三段纵轴**是这张图的核心约定（用户明确要求）：`BANDS` 数组决定段顺序与字段，三段**等高**；纵轴比例尺两种模式，由 `bandScales(ranges, { mode })` 决定（`Scalar` 之外的纯函数，有单元测试）：
 
-- **同比例尺**（`unified`，默认；`commonBandScales`）：所有有效段取同一个跨度（`yMax − yMin`）与同一个步长，各段数据居中放进自己的窗口，因此同样的分钟数在三段里对应同样的像素高度，三段起伏能直接比高低。窗口放不下时自动多加一个步长，仍放不下才堆底对齐。实例（沈阳，桌面端）：4 周档三段步长均 15 分，范围 `06:30–07:15` / `11:15–12:00` / `16:00–16:45`（各 4 个刻度）；1 年档与 5 年档步长均 120 分，范围 `04:00–08:00` / `10:00–14:00` / `16:00–20:00`（各 3 个刻度）；compact（390px）4 周档步长 20 分（如 `06:20–07:20`）。
-- **各自放大**（`individual`，旧版行为；每段 `niceScale`）：`pad = max(0.8|0.5, 跨度 × 4%)`、`target = 2.9|2.1`，各段单独取整刻度。实例：4 周档 `06:30–07:30`（步长 15）/ `11:30–12:00`（步长 10）/ `16:10–16:40`（步长 10）；1 年档 `04:00–08:00` / `11:15–12:15` / `16:00–20:00`。此时段间高度不可比。
+- **同比例尺**（`unified`；`commonBandScales`）：所有有效段取同一个跨度（`yMax − yMin`）与同一个步长，各段数据居中放进自己的窗口，因此同样的分钟数在三段里对应同样的像素高度，三段起伏能直接比高低。窗口放不下时自动多加一个步长，仍放不下才堆底对齐。实例（沈阳，桌面端）：4 周档三段步长均 15 分，范围 `06:30–07:15` / `11:15–12:00` / `16:00–16:45`（各 4 个刻度）；1 年档与 5 年档步长均 120 分，范围 `04:00–08:00` / `10:00–14:00` / `16:00–20:00`（各 3 个刻度）；compact（390px）4 周档步长 20 分（如 `06:20–07:20`）。
+- **各自放大**（`individual`，默认；每段 `niceScale`）：`pad = max(0.8|0.5, 跨度 × 4%)`、`target = 2.9|2.1`，各段单独取整刻度。实例：4 周档 `06:30–07:30`（步长 15）/ `11:30–12:00`（步长 10）/ `16:10–16:40`（步长 10）；1 年档 `04:00–08:00` / `11:15–12:15` / `16:00–20:00`。此时段间高度不可比。
 
-切换控件在卡片标题行 `.scale-seg`（`TrendSection` 的 `SCALE_MODES`）：两枚按钮「同比例尺 / 各自放大」，`aria-pressed` 标当前项，`title` 给出解释；状态存在 `App` 的 `scaleMode` 并写入 `solar-noon-band-scale-v1`。`SectionHead` 的 meta 与 `svg` 的 `aria-label` 随模式变化（「纵轴：三段同比例尺 · 横轴：日期」/「纵轴：三段各自放大 · 横轴：日期」）。比例尺只由 ≥2 个有效点的段参与，极昼 / 极夜段仍画占位说明。段与段之间画 `.band-sep` 虚线 + 左轴处两笔斜线 `.band-break`，表示中间的时段被压缩省略，**不按时间比例**。每段顶部标题行只剩（桌面端）右侧的纵轴范围：段名与色标已按用户要求去掉，由卡片顶部的 `chart-head` 图例承担（颜色来自 `.tone-rise/.tone-noon/.tone-set` 映射的 `--tone`）；卡片里不再放 `.chart-sub` 说明段，02 的 `SectionHead` 说明段（`desc`）也按用户要求去掉了（区块里只有标题 + meta + 范围控件 + 图）。（移动端标题行不显示文字，只留间距。）
+切换控件在卡片标题行 `.scale-seg`（`TrendSection` 的 `SCALE_MODES`）：两枚按钮「各自放大 / 同比例尺」（默认各自放大），`aria-pressed` 标当前项，`title` 给出解释；状态存在 `App` 的 `scaleMode` 并写入 `solar-noon-band-scale-v1`。`SectionHead` 的 meta 与 `svg` 的 `aria-label` 随模式变化（「纵轴：三段同比例尺 · 横轴：日期」/「纵轴：三段各自放大 · 横轴：日期」）。比例尺只由 ≥2 个有效点的段参与，极昼 / 极夜段仍画占位说明。段与段之间画 `.band-sep` 虚线 + 左轴处两笔斜线 `.band-break`，表示中间的时段被压缩省略，**不按时间比例**。每段顶部标题行只剩（桌面端）右侧的纵轴范围：段名与色标已按用户要求去掉，由卡片顶部的 `chart-head` 图例承担（颜色来自 `.tone-rise/.tone-noon/.tone-set` 映射的 `--tone`）；卡片里不再放 `.chart-sub` 说明段，02 的 `SectionHead` 说明段（`desc`）也按用户要求去掉了（区块里只有标题 + meta + 范围控件 + 图）。（移动端标题行不显示文字，只留间距。）
 
-**横屏放大视图**（`TrendSection` 的 `.chart-zoom-btn`，仅 ≤720px 显示）：点击后挂载整屏浮层 `.chart-zoom`（`position: fixed; inset: 0; z-index: 70`，背景 `--bg`，`body.style.overflow = hidden`），同时尝试 `document.documentElement.requestFullscreen()` + `screen.orientation.lock('landscape')`（都包 `try/catch` 且吞掉 rejection——iOS Safari 不支持这两个 API，此时浮层照样铺满视口）。方向由 `.chart-zoom-body` 的实测宽高判断（`bodyW > bodyH` 即横屏），**不要**用 `@media (orientation)` 藏文字（内嵌浏览器会判错）：`.chart-zoom-hint` 常驻一行（`min-height: 15px`，空字符串也不塌，避免图表跳动）——竖屏显示「把手机横过来，看得更宽」；横屏**第一次**进入显示「点右上角 ✕ 退出」，4.5 秒后自动清空并写入 `solar-noon-zoom-hint-v1`，之后不再提示（重开、刷新都不出现）。浮层里的图表传 `viewer` + `availH`（`useElementSize` 量 `.chart-zoom-body` 实测高度，旋转屏幕自动重算），三段高度按可用高度平分并夹在 46–上限之间（实例：844×390 横屏 → 图高 334 正好等于容器高、三段各约 100；390×844 竖屏 → 段高上限 200、图高 712）。实测（Playwright）：横屏 844×390 时图宽 824、图高 334，三段高度各约 100，`svg.bottom ≤ body.bottom`；竖屏 390×844 时图宽 370、图高 712。关闭：✕ 按钮 / Esc / 系统返回（`fullscreenchange` 发现已退出全屏就关闭浮层）。
+**横屏放大视图**（`TrendSection` 的 `.chart-zoom-btn`，仅 ≤720px 显示）：点击后挂载整屏浮层 `.chart-zoom`（`position: fixed; inset: 0; z-index: 70`，背景 `--bg`，`body.style.overflow = hidden`），并 `history.pushState({ solarNoonZoom: true })` 压一条历史记录（系统返回 / 后退只关浮层，不退出应用）。普通网页里尝试 `document.documentElement.requestFullscreen()` + `screen.orientation.lock('landscape')`（都包 `try/catch` 且吞掉 rejection——iOS Safari 不支持这两个 API，此时浮层照样铺满视口）；**已安装的独立窗口（`display-mode: standalone`）里不调用 `requestFullscreen`**（WebAPK 窗口里它可能被拒或进入后立刻退出，`fullscreenchange` 会把刚打开的浮层秒关），只尝试 `screen.orientation.lock('landscape')`，锁不上就靠竖屏提示让用户自己横过来。方向由 `.chart-zoom-body` 的实测宽高判断（`bodyW > bodyH` 即横屏），**不要**用 `@media (orientation)` 藏文字（内嵌浏览器会判错）：`.chart-zoom-hint` 常驻一行（`min-height: 15px`，空字符串也不塌，避免图表跳动）——竖屏显示「把手机横过来，看得更宽」；横屏**第一次**进入显示「点右上角 ✕ 退出」，4.5 秒后自动清空并写入 `solar-noon-zoom-hint-v1`，之后不再提示（重开、刷新都不出现）。浮层里的图表传 `viewer` + `availH`（`useElementSize` 量 `.chart-zoom-body` 实测高度，旋转屏幕自动重算），三段高度按可用高度平分并夹在 46–上限之间（实例：844×390 横屏 → 图高 334 正好等于容器高、三段各约 100；390×844 竖屏 → 段高上限 200、图高 712）。实测（Playwright）：横屏 844×390 时图宽 824、图高 334，三段高度各约 100，`svg.bottom ≤ body.bottom`；竖屏 390×844 时图宽 370、图高 712。关闭：✕ 按钮 / Esc（`history.back()` 弹掉压入的记录）/ 系统返回（`popstate` 关浮层）/ 退出全屏（`fullscreenchange`：只有确实进入过全屏 `fsEntered` 且现在 `fullscreenElement` 为空才关，避免独立窗口里没进过全屏的杂散事件把浮层秒关）。
 
 横轴（共用日期）：
 - 刻度统一由 `pickXTicks(n, iw, todayIdx, preferred)` 决定：短于 120 天的窗口用「每 7 天 + 首尾」；`isLongRange(n)`（≥120 天）传入 `monthStartIndices(days)` 作为主题刻度（每月 1 日 + 首尾）。候选数量超过绘图区可容纳上限（每标签约 50px）时改为均匀精简，并尽量保留今天。
@@ -143,7 +143,7 @@ App
 | 主题 | `solar-noon-theme-v1`，默认 light；`index.html` 内联脚本首帧前恢复 |
 | 时间范围（走势图） | `solar-noon-range-v1` 存预设 id（3d / 1w / 2w / 4w / 1m / 2m / 3m / 4m / 6m / 9m / 1y / 2y / 3y / 5y）或滑块自定义的 `d<天数>`（3–1826），默认 4w；值非法回退 4w |
 | 时间范围（逐日数据） | `solar-noon-table-range-v1` 格式同上，独立于走势图、分别记住 |
-| 合并图纵轴比例尺 | `solar-noon-band-scale-v1` 存 `'unified'`（默认，缺省值）或 `'individual'` |
+| 合并图纵轴比例尺 | `solar-noon-band-scale-v1` 存 `'individual'`（默认，缺省值）或 `'unified'` |
 | 放大视图退出提示 | `solar-noon-zoom-hint-v1` 存 `'1'` 表示横屏退出提示已经展示过一次，不再提示 |
 | 安装提示 | `solar-noon-install-dismiss-v1` 存 `'1'` 表示点过悬浮条 ✕，不再提示（浏览器菜单里仍可随时手动安装） |
 | 刷新恢复 | 主题、手动城市、时间范围与最近一次定位（7 天）都会记住；「今天」与窗口日期不存储，每次实时计算，跨午夜自动滚动；表格每次打开或切换范围都会自动滚到今天附近 |
@@ -171,7 +171,7 @@ App
 ## 9. 验收清单（UI 改动后）
 
 1. 1440×900 / 390×844：无横向滚动、无控制台报错；首屏大号时刻、地点栏、实时卡片完整可见。
-2. 合并图三段纵轴等高、**三段纵轴比例尺一致**（每段 `.band-range` 的跨度与 `.y-label` 的步长都相同，同样的分钟数在三段里高度一样）、段间断轴清晰；标题右侧「同比例尺 / 各自放大」可一键切换（切到各自放大恢复 06:30–07:30 / 11:30–12:00 / 16:10–16:40 这类各段独立刻度，meta 与 aria-label 同步变，刷新后记住）；手机点「放大」能进整屏（844×390 一屏看全三段、无裁切、✕ / Esc 可关、竖屏有横过来提示、桌面无此按钮）；段内不再有段名 / 色标（只有桌面端的纵轴范围），卡片里没有 `.chart-sub` 说明段；悬停 / 轻触有浮层且不顶出卡片，**点图表外任意处（含手机轻触）浮层消失**；移动端横轴含今天日期且首尾标签完整；跨多年窗口能看到逐年局部极值（小字），窄屏标签不碰撞、不出界。
+2. 合并图三段纵轴等高、默认**各自放大**（4 周档 06:30–07:30 / 11:30–12:00 / 16:10–16:40 这类各段独立刻度）、段间断轴清晰；标题右侧「各自放大 / 同比例尺」可一键切换（切到同比例尺时三段纵轴比例尺一致：每段 `.band-range` 的跨度与 `.y-label` 的步长都相同，同样的分钟数在三段里高度一样；meta 与 aria-label 同步变，刷新后记住）；手机点「放大」能进整屏（844×390 一屏看全三段、无裁切、✕ / Esc / 系统返回可关、竖屏有横过来提示、桌面无此按钮；**装成 PWA 独立窗口后同样能打开**）；段内不再有段名 / 色标（只有桌面端的纵轴范围），卡片里没有 `.chart-sub` 说明段；悬停 / 轻触有浮层且不顶出卡片，**点图表外任意处（含手机轻触）浮层消失**；移动端横轴含今天日期且首尾标签完整；跨多年窗口能看到逐年局部极值（小字），窄屏标签不碰撞、不出界。
 3. **走势图与逐日数据各有一套** 14 个预设与滑块（两处互不影响、刷新后各自保持），02 与 03 的标题行都没有 desc：3 天 = 7 行、1 周 = 15、2 周 = 29、4 周 = 57、1 个月 = 61、2 个月 = 121、3 个月 = 183、4 个月 = 243、6 个月 = 365、9 个月 = 549、1 年 = 731、2 年 = 1463、3 年 = 2193、5 年 = 3653；滑块拖到两端与对应档一致（位置 0 / 10000），中间值无按钮高亮；十年档连续拖动时路径抽稀（约 800 点）、松手后恢复全精度，浮层数值与极值标签不受影响；各自区块的图表 / 表格行数 / 范围说明同步；表格默认视口完整显示 7 行、正序、今天高亮且自动定位到第 2 行（表头仍在），长窗口只渲染可视区附近的行且滚动条长度正确；未来行带「未来」标签且颜色变浅；刷新后（含自定义天数）保持。
 4. 浅色 / 深色切换后文字、图表、浮层都可读；刷新后主题保持。
 5. 定位状态文案与徽标正确（见第 6 节表格）：PC 一律「IP 推测 / PC 版按 IP 推测…」且不触发浏览器定位；手机「浏览器定位」/ IP 兜底 / 全部失败；手动城市不被覆盖；每段最早 / 最晚带日期，长窗口带年份并带逐年局部极值。
