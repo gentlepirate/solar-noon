@@ -20,6 +20,7 @@ import {
   parseSavedRange,
 } from './lib/range.js';
 import { IP_CACHE_KEY, fetchIpLocation, isFreshIpCache } from './lib/ipGeo.js';
+import { initialTheme, readStoredTheme, writeStoredTheme } from './lib/theme.js';
 import Topbar from './components/Topbar.jsx';
 import InstallPrompt from './components/InstallPrompt.jsx';
 import LocationBar from './components/LocationBar.jsx';
@@ -31,7 +32,6 @@ import Theory from './components/Theory.jsx';
 import SectionHead from './components/SectionHead.jsx';
 
 const CITY_KEY = 'solar-noon-city-v1';
-const THEME_KEY = 'solar-noon-theme-v2';
 const RANGE_KEY = 'solar-noon-range-v1';
 const TABLE_RANGE_KEY = 'solar-noon-table-range-v1';
 const SCALE_KEY = 'solar-noon-band-scale-v1';
@@ -115,31 +115,6 @@ function isDesktop() {
   }
 }
 
-function storedTheme() {
-  try {
-    const v = localStorage.getItem(THEME_KEY);
-    return v === 'dark' || v === 'light' ? v : null;
-  } catch {
-    return null;
-  }
-}
-
-function systemTheme() {
-  try {
-    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-  } catch {
-    return 'light';
-  }
-}
-
-/** 主题：手动切换过就用存的（solar-noon-theme-v2），否则跟随系统深浅色（index.html 首帧脚本同逻辑） */
-function initialTheme() {
-  const saved = storedTheme();
-  if (saved) return saved;
-  if (typeof document !== 'undefined' && document.documentElement.dataset.theme === 'dark') return 'dark';
-  return systemTheme();
-}
-
 /**
  * 初始地点，优先级：
  *   1) 手动选择的城市（solar-noon-city-v1）—— 永不自动覆盖；
@@ -214,7 +189,7 @@ export default function App() {
       return undefined;
     }
     const onChange = (e) => {
-      if (storedTheme()) return;
+      if (readStoredTheme()) return;
       setTheme(e.matches ? 'dark' : 'light');
     };
     if (mq.addEventListener) mq.addEventListener('change', onChange);
@@ -350,11 +325,7 @@ export default function App() {
   const toggleTheme = useCallback(() => {
     setTheme((t) => {
       const next = t === 'light' ? 'dark' : 'light';
-      try {
-        localStorage.setItem(THEME_KEY, next);
-      } catch {
-        /* localStorage 不可用（隐私模式等）时忽略持久化 */
-      }
+      writeStoredTheme(next);
       return next;
     });
   }, []);

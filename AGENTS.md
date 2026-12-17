@@ -15,15 +15,18 @@ React 19 + Vite 8 的单页应用（`type: module`，无后端、无图表库；
 | `npm run dev` | 开发服务器 http://localhost:5173 |
 | `npm run build` | 构建到 `dist/` |
 | `npm run preview` | 预览 `dist/`（http://localhost:4173） |
-| `npm test` | Vitest 跑全部单元测试（`src/lib/*.test.js`） |
-| `npx vitest run src/lib/astro.test.js` | 只跑某一个测试文件 |
+| `npm test` | Vitest 跑全部单测（纯函数 + jsdom 组件/集成测试，`src/**/*.test.{js,jsx}`） |
+| `npx vitest run src/lib/astro.test.js` | 只跑某一个单测文件 |
+| `npm run test:e2e` | Playwright 跑 E2E（先自动 `build` 再 `preview` 在 4173，只测 chromium） |
+| `npx playwright test e2e/zoom.spec.js` | 只跑某一个 E2E 文件 |
+| `npm run test:all` | 单测 + E2E 全跑 |
 
-改完代码，交付前至少跑：`npm test && npm run build`。
+改完代码，交付前至少跑：`npm test && npm run build`（改了 UI / 交互 / PWA 还要 `npm run test:e2e`）。
 
 ## 3. 目录与职责
 
 ```text
-src/lib/                    纯函数层（无 React、无 DOM，全部有单元测试）
+src/lib/                    纯函数层（无 React、无 DOM，全部有单元测试；theme.js 是主题规则纯函数）
   astro.js                  太阳位置、均时差、正午、日出日落（唯一的天文计算入口）
   time.js                   IANA 时区 ↔ 日期/偏移、lastNDates / rangeAround、星期、日期文案
   format.js                 HH:MM:SS / 时长 / 早于或晚于 12:00 的偏差文案 / 经纬度格式化
@@ -39,7 +42,11 @@ src/lib/                    纯函数层（无 React、无 DOM，全部有单元
   geoStatus.js              地点来源徽标 SRC_LABEL、geoStatusText()（含 ip 文案）
   useElementWidth.js        唯一带 React 的 lib：ResizeObserver 量容器宽度
 src/App.jsx                 唯一的状态持有者：theme / location / geoStatus / range / tableRange / now
-src/components/             纯展示组件，只接收 props，不取当前时间、不算天文
+src/components/             纯展示组件，只接收 props，不取当前时间、不算天文（同级 *.test.jsx 是 jsdom 组件测试）
+src/test/                   单测公共设施：setup.js（jest-dom + ResizeObserver / rAF 兜底）、helpers.js（固定日期/城市、合成 days、matchMedia 模拟）
+e2e/                        Playwright E2E（helpers.js + layout / data / zoom / theme / pwa 五个 spec）
+vitest.config.js            Vitest：默认 node 环境，组件测试文件首行 `// @vitest-environment jsdom`
+playwright.config.js        E2E：chromium、baseURL 127.0.0.1:4173、webServer = build + preview
 src/styles.css              全部样式。颜色、阴影、字体只在顶部 CSS 变量里定义
 public/                     PWA 静态资源（不打包，原样进 dist）：manifest.webmanifest、icons/（192/512 + maskable + apple-touch-icon，icon.svg 为源文件）
 vite.config.js              base './' + react() + serviceWorker()（构建时按内容哈希生成 dist/sw.js，预缓存全部产物）
@@ -173,17 +180,22 @@ Hero / TrendSection / 03 区块（RangeBar + DataTable）/ Theory 只消费上�
 
 ## 7. 测试
 
-- 8 个测试文件、99 个用例，全部针对 `src/lib` 纯函数：astro(13) / time(12) / format(10) / chart(36) / range(7) / cities(6) / geoStatus(8) / ipGeo(7) —— 数量以 `npm test` 输出为准，新增测试请更新本段和 README。
-- 两类断言：
-  1. 独立参考值（`astro.test.js`「独立参考值对照」）：与 sunrise-sunset.org 的 UTC 时刻比较，正午容差 15 秒、日出日落 60 秒。改算法时这组不能放宽。
-  2. 自身基准值回归（沈阳 2026-12-16 的 noonLocal/eqTime/decl/日出日落）。算法有意改变时按新结果更新，并在 `docs/ASTRONOMY.md` 记录。
-- **没有组件级 / E2E 自动化测试**（定位权限弹窗等不稳定）。改 UI 后请用无头浏览器或手动过一遍检查清单：
-  1. 1440、390 与 320 宽度下 `document.documentElement.scrollWidth === window.innerWidth`（无横向滚动）；
-  2. 浅色 ↔ 深色切换正常，刷新后保持；控制台无 error/warning；
-  3. 定位路径：**PC（精确指针）**：即使浏览器定位可用也必须走 IP（不出 `getCurrentPosition`），徽标「IP 推测」，文案「PC 版按 IP 推测为…（城市级，可能不准）」，刷新命中 7 天定位缓存不再请求；IP 失败 → 沈阳 +「PC 版按 IP 推测也未成功」；**手机**：授权定位 → 「浏览器定位」+ 实际坐标与距离说明且不请求 IP；拒绝 → IP 兜底（「浏览器定位不可用，按 IP 推测…」）；IP 也失败 → 沈阳 +「IP 推测也未成功」；手动选乌鲁木齐后点重新定位失败 → 保留乌鲁木齐 +「定位未成功，仍按手动选择的城市计算」；
-  4. 一张合并图里三段纵轴（日出 / 正午 / 日落）等高、段间有断轴符号，悬停与轻触都能出现浮层且不顶出卡片；手机（390 / 844×390 横屏）点「放大」进入整屏视图：三条曲线一屏看全不裁切、三段各是一张圆角面板（段头：色点 + 段名 + `HH:MM – HH:MM` 纵轴范围）、全局极值是小圆角胶囊标签且不压曲线不出界、✕ / Esc 可关、竖屏有「横过来看更宽」提示、横屏首次有「点右上角 ✕ 退出」（4.5 秒后消失并记住，重开不再出现）、桌面（1440）不显示该按钮；每段全局极值标签为「时刻 · 日期」（最低点标签在下、最高点在上，不写「最早 / 最晚」；长窗口带年份），跨多年时还能看到逐年局部极值（`.point-label.is-local` 小字），390 / 320 宽下标签不碰撞、不出界；
-  5. 档位与滑块（3 天 = 7 行 ↔ 5 年 = 3653 行）：14 个预设切换后图、表行数、范围说明同步变化；滑块拖到最小 / 最大分别等于「3 天」/「5 年」档（`SLIDER_MAX=10000`），中间值无按钮高亮、说明显示「前后各 N 天 · 共 M 天」，刷新后保持（`d<天数>`）；表格只渲染可视区附近的行（`tr:not(.row-spacer)` 约 20–30 行），滚动条长度与总天数匹配，切换后今天行仍在可视区靠上（表头吸顶），未来行带「未来」标签；
-  6. 手动切换乌鲁木齐后：正午约 14:05，地点栏徽标变为「手动选择」。
+测试分三层，三层都跑在本地、都不依赖外网（数量以命令输出为准，增删测试请同步本段和 README）：
+
+1. **纯函数单测**（Vitest，node 环境，`src/lib/*.test.js`）：astro / time / format / chart / range / cities / geoStatus / ipGeo / theme。
+   - 独立参考值（`astro.test.js`「独立参考值对照」）：与 sunrise-sunset.org 的 UTC 时刻比较，正午容差 15 秒、日出日落 60 秒；改算法时这组不能放宽。
+   - 自身基准值回归（沈阳 2026-12-16 的 noonLocal/eqTime/decl/日出日落）；算法有意改变时按新结果更新，并在 `docs/ASTRONOMY.md` 记录。
+2. **组件 / 集成测试**（Vitest + jsdom + React Testing Library，`src/components/*.test.jsx` + `src/App.test.jsx`）：文件首行写 `// @vitest-environment jsdom`；`useElementWidth.js` 用 `vi.mock` 换成可控宽高；`src/test/helpers.js` 提供固定今天（2026-12-16）、沈阳地点、合成 `days`、可切换的 `matchMedia`。覆盖：三段图的坐标/面板/胶囊/比例尺/浮层/极值标签（`SolarBandsChart`）、放大视图打开-锁横屏失败旋转-头部单行-提示一次-返回键只关浮层（`TrendSection`）、范围档位与滑块（`RangeBar`）、虚拟滚动与未来行（`DataTable`）、安装条（`InstallPrompt`）、Topbar / LocationBar / Hero / Theory（`Sections`）、以及 `App` 的主题跟随系统/手动固定、两套范围独立、定位策略（PC 仅 IP / 手机 geo→IP 兜底 / 手动城市不被覆盖）、切城市乌鲁木齐。
+3. **E2E**（Playwright，chromium，`e2e/*.spec.js`，对生产构建跑）：`webServer` 自动 `npm run build` + `vite preview --port 4173`；`e2e/helpers.js` 的 `prepare()` 用 `addInitScript` 种子 localStorage（默认锁沈阳，**只补缺省值，不覆盖已改过的键**）并 `page.route` 拦掉所有外部请求；`mockStandalone()` 模拟已安装独立窗口 + 锁横屏被拒 + 记录全屏调用（打到 `Element.prototype.requestFullscreen`，不要挂 `document.documentElement`——init script 执行时它可能还不存在）；`mockFullscreenDenied()` 模拟普通网页全屏被拒。五个文件：
+   - `layout.spec.js`：1440 / 390 / 320 / 844×390 等宽度无横向滚动、图表宽度贴容器、放大按钮 ≤720 显示、四区块与页脚；
+   - `data.spec.js`：走势图与逐日数据两套范围独立并分别记住、滑块两端与中间值、比例尺切换并记住、切城市乌鲁木齐、悬停浮层；
+   - `zoom.spec.js`：独立窗口打开放大视图（不调全屏、CSS 旋转 844×390、body 824×338、3 面板 / 段名 / 范围 / 6 胶囊 / 无 `.band-sep` / 线宽 2px）、横屏头行四子项同一行且面板距顶 ≤75px、✕ 与返回键只关浮层、横屏首次提示 4.5s 消失且只一次、普通网页尝试全屏被拒仍能打开；
+   - `theme.spec.js`：系统深/浅初始化 + `theme-color` + `--bg`、未手动选择跟随系统切换实时变化、手动切换写 `solar-noon-theme-v2` 后固定、深浅两套放大视图文字对比度 ≥4.5 / 图形 ≥3、深色面板不是白色；
+   - `pwa.spec.js`：manifest 内容与图标、`sw.js` 预缓存、SW 接管、缓存名 `solar-noon-<hash>`、CDP `Page.getInstallabilityErrors` 为空、断网刷新仍可用。
+
+**写测试的约定 / 陷阱**：图表选择器一律 `#trend .chart-svg`（`#trend svg` 会命中放大按钮的图标）；`path.band-line` 也包含未来虚线，选已发生的曲线用 `.band-line:not(.band-line-future)`；生产构建会把 `#ffffff` 压成 `#fff`，E2E 颜色解析要同时支持 `rgb()` 与 3 / 6 位 hex；`playwright test` 中途被强杀会在 `node_modules/.vite/lock` 留下 preview 锁，删掉再跑；组件测试里 `requestFullscreen` / `screen.orientation.lock` / `matchMedia` 都要手动 mock（见 `TrendSection.test.jsx`）。
+
+**额外手动核对**（自动化覆盖不到的真机项，发版前过一遍）：定位权限弹窗真机路径、装成 PWA 后从桌面启动、断网打开、手机横竖屏切换。
 
 ## 8. 已知边界与坑
 
@@ -208,7 +220,7 @@ Hero / TrendSection / 03 区块（RangeBar + DataTable）/ Theory 只消费上�
 
 ## 9. 提交前自查
 
-- [ ] `npm test` 全绿、`npm run build` 成功
+- [ ] `npm test` 全绿、`npm run build` 成功；改了 UI / 交互 / PWA 再跑 `npm run test:e2e` 全绿
 - [ ] 改了行为 → 同步改了测试与对应文档（本文件 / ASTRONOMY.md / DESIGN.md / README.md）
 - [ ] 没有把颜色、时区名、城市坐标写死在组件里
 - [ ] 浅色/深色、桌面/移动端都检查过

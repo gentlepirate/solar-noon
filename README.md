@@ -19,10 +19,22 @@ npm install
 npm run dev        # 本地开发 → http://localhost:5173
 npm run build      # 构建 → dist/
 npm run preview    # 预览构建产物 → http://localhost:4173
-npm test           # 单元测试（Vitest，99 个用例）
+npm test           # 单测：纯函数 + 组件/集成（Vitest，16 个文件 / 174 个用例）
+npm run test:e2e   # E2E（Playwright，chromium，5 个文件 / 24 个用例；自动 build + preview 4173）
+npm run test:all   # 单测 + E2E 全跑
 ```
 
-构建产物使用相对路径（`base: './'`），`dist/` 可以放到任意静态目录或子路径下。
+首次跑 E2E 前需要安装浏览器：`npx playwright install chromium`（Linux 上可加 `--with-deps`）。构建产物使用相对路径（`base: './'`），`dist/` 可以放到任意静态目录或子路径下。
+
+## 测试
+
+测试分三层，全部在本地跑、不依赖外网（E2E 用 `page.route` 拦掉外部请求并种子 localStorage，组件测试用 jsdom）：
+
+- **纯函数单测**（`src/lib/*.test.js`）：天文公式（含与 sunrise-sunset.org 的独立参考值对照）、时间/时区、格式化、图表路径与刻度/比例尺、范围档位、城市、定位状态文案、IP 定位解析、主题规则。
+- **组件 / 集成测试**（`src/components/*.test.jsx`、`src/App.test.jsx`，jsdom + React Testing Library）：三段图与放大视图（面板/胶囊/比例尺/浮层/返回键/提示一次）、范围滑块、虚拟滚动表格、安装条、主题跟随系统与手动固定、两套范围独立、PC/手机定位策略与手动城市优先。
+- **E2E**（`e2e/*.spec.js`，Playwright 对生产构建跑）：多宽度无横向滚动、数据与范围交互、手机放大视图（独立窗口不调全屏 + CSS 旋转横屏 + 头部单行 + 线宽）、深浅主题初始化与对比度、PWA（manifest / SW 接管 / 缓存名 / 可安装性 / 断网刷新）。
+
+细节与踩坑见 [AGENTS.md](AGENTS.md) §7。
 
 ## 装到手机桌面（PWA）
 
@@ -57,7 +69,10 @@ solar-noon/
 ├─ index.html                 # 入口 HTML；首帧前内联恢复主题 + PWA meta（manifest / apple-touch-icon / theme-color）
 ├─ vite.config.js             # base: './' + react() + serviceWorker()（构建时生成 sw.js 预缓存全部产物）
 ├─ public/                    # 原样进 dist 的 PWA 静态资源：manifest.webmanifest、icons/（192/512 + maskable + apple-touch-icon，icon.svg 为源文件）
-├─ .github/workflows/deploy.yml # GitHub Pages 自动部署（push main → test → build → Pages）
+├─ .github/workflows/deploy.yml # GitHub Pages 自动部署（push main → 单测 → build → E2E → Pages）
+├─ e2e/                       # Playwright E2E：layout / data / zoom / theme / pwa + helpers.js
+├─ vitest.config.js           # Vitest 配置（node 默认，组件测试用 `// @vitest-environment jsdom`）
+├─ playwright.config.js       # Playwright 配置（chromium，webServer = build + preview 4173）
 ├─ docs/
 │  ├─ ASTRONOMY.md            # 天文公式、单位约定、精度验证记录
 │  ├─ DESIGN.md               # 页面结构、设计变量、图表与交互细节
@@ -65,7 +80,8 @@ solar-noon/
 │  └─ screenshots/            # 文档用截图
 ├─ src/
 │  ├─ main.jsx                # React 挂载 + 生产环境注册 Service Worker
-│  ├─ App.jsx                 # 唯一的状态持有者 + 数据流编排
+│  ├─ test/                   # 单测公共设施：setup.js、helpers.js
+│  ├─ App.jsx                 # 唯一的状态持有者 + 数据流编排（+ App.test.jsx 集成测试）
 │  ├─ styles.css              # 全部样式；配色只在顶部 CSS 变量里
 │  ├─ components/
 │  │  ├─ Topbar.jsx           # 品牌 + GitHub 仓库链接 + 主题切换
@@ -86,6 +102,7 @@ solar-noon/
 │     ├─ chart.js             # 单调三次插值路径、坐标轴步长、纵轴取整（niceScale）、三段比例尺（bandScales：同比例尺 / 各自放大）、横轴刻度（含每月 1 日）、标签碰撞过滤、局部极值
 │     ├─ range.js             # 时间范围档位（3 天 … 5 年）、对数滑块映射与存档编码
 │     ├─ ipGeo.js             # IP 定位兜底（ipwho.is → geojs.io，6 s 超时、12 h 缓存）
+│     ├─ theme.js            # 主题规则纯函数（读/写 solar-noon-theme-v2、跟随系统）
 │     ├─ cities.js            # 内置城市、球面距离、最近城市
 │     ├─ geoStatus.js         # 地点来源/定位状态文案
 │     └─ useElementWidth.js   # 测量容器宽度的 React Hook
@@ -113,6 +130,7 @@ solar-noon/
 ## 修改前请先看
 
 - 改算法或公式 → 同步更新 `src/lib/astro.test.js` 与 `docs/ASTRONOMY.md`；`npm test` 必须全绿。
+- 改界面 / 交互 / PWA → 同步更新对应组件测试与 E2E（`e2e/*.spec.js`），交付前跑 `npm test && npm run build && npm run test:e2e`。
 - 改配色 → 只改 `src/styles.css` 顶部两套 CSS 变量，浅色与深色都要检查。
 - 改时间范围档位 → `src/lib/range.js` 的 `RANGE_PRESETS`（每档 `before` 与 `after` 必须相等，今天居中）；滑块范围由 `MIN_SIDE_DAYS` / `MAX_SIDE_DAYS` / `SLIDER_MAX` 决定，其余文案会跟随档位与 `days.length` 自动更新。
 - 更完整的约定与避坑清单见 [AGENTS.md](AGENTS.md)。
