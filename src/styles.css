@@ -1025,8 +1025,8 @@ a {
   z-index: 70;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 10px 12px 12px;
+  gap: 4px;
+  padding: 8px 10px 10px;
   background: var(--bg);
   overflow: hidden;
   overscroll-behavior: contain;
@@ -1040,33 +1040,45 @@ a {
   transform-origin: top left;
 }
 
+/* 放大视图标题行：标题 + 比例尺切换 + 提示 + ✕ 全部并在一行，省出顶部空白给曲线 */
 .chart-zoom-head {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 5px 12px;
+  flex-wrap: nowrap;
+  gap: 4px 10px;
+  min-height: 30px;
 }
 
 .chart-zoom-title {
+  flex: 0 0 auto;
   font-size: 13px;
   font-weight: 600;
+  white-space: nowrap;
+}
+
+.chart-zoom-head .scale-seg {
+  flex: 0 0 auto;
 }
 
 .chart-zoom-hint {
-  margin: -2px 0 0;
-  min-height: 15px;
+  margin-left: auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 11px;
   line-height: 1.35;
   color: var(--ink-3);
 }
 
 .chart-zoom-close {
-  margin-left: auto;
+  flex: 0 0 auto;
+  margin-left: 2px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
+  width: 30px;
+  height: 30px;
   border: 1px solid var(--line-strong);
   border-radius: 999px;
   background: var(--bg-elev);
@@ -1281,6 +1293,25 @@ a {
   stroke-width: 1;
 }
 
+/* 放大视图里线条略细一档，段头 / 胶囊文字对比再提一档（浅色深色都清楚） */
+.chart-zoom .chart-svg .band-line {
+  stroke-width: 2;
+}
+
+.chart-zoom .chart-svg .band-line-future {
+  stroke-dasharray: 1 6;
+}
+
+.chart-zoom .chart-svg .band-dot {
+  stroke-width: 1.7;
+}
+
+.chart-zoom .chart-svg .y-label,
+.chart-zoom .chart-svg .band-range,
+.chart-zoom .chart-svg .x-label:not(.is-today) {
+  fill: var(--ink-2);
+}
+
 .chart-svg .band-dot-fill {
   fill: var(--tone);
 }
@@ -1295,7 +1326,7 @@ a {
 /* 放大视图里的全局极值：小圆角标签，压得住曲线 / 网格又不像粗描边那么吵 */
 .chart-svg .point-chip {
   fill: var(--bg);
-  stroke: var(--line);
+  stroke: var(--line-strong);
   stroke-width: 1;
 }
 

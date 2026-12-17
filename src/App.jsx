@@ -31,7 +31,7 @@ import Theory from './components/Theory.jsx';
 import SectionHead from './components/SectionHead.jsx';
 
 const CITY_KEY = 'solar-noon-city-v1';
-const THEME_KEY = 'solar-noon-theme-v1';
+const THEME_KEY = 'solar-noon-theme-v2';
 const RANGE_KEY = 'solar-noon-range-v1';
 const TABLE_RANGE_KEY = 'solar-noon-table-range-v1';
 const SCALE_KEY = 'solar-noon-band-scale-v1';
@@ -115,9 +115,29 @@ function isDesktop() {
   }
 }
 
+function storedTheme() {
+  try {
+    const v = localStorage.getItem(THEME_KEY);
+    return v === 'dark' || v === 'light' ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+function systemTheme() {
+  try {
+    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  } catch {
+    return 'light';
+  }
+}
+
+/** 主题：手动切换过就用存的（solar-noon-theme-v2），否则跟随系统深浅色（index.html 首帧脚本同逻辑） */
 function initialTheme() {
+  const saved = storedTheme();
+  if (saved) return saved;
   if (typeof document !== 'undefined' && document.documentElement.dataset.theme === 'dark') return 'dark';
-  return 'light';
+  return systemTheme();
 }
 
 /**
@@ -183,12 +203,27 @@ export default function App() {
     // 浏览器地址栏 / 安装后的安卓状态栏配色跟随主题
     const themeMeta = document.querySelector('meta[name="theme-color"]');
     if (themeMeta) themeMeta.setAttribute('content', theme === 'dark' ? '#0b111b' : '#f6f4ef');
-    try {
-      localStorage.setItem(THEME_KEY, theme);
-    } catch {
-      /* localStorage 不可用（隐私模式等）时忽略持久化 */
-    }
   }, [theme]);
+
+  // 没有手动选过主题时跟随系统深浅色切换（手动选过就固定，不再被系统覆盖）
+  useEffect(() => {
+    let mq;
+    try {
+      mq = window.matchMedia('(prefers-color-scheme: dark)');
+    } catch {
+      return undefined;
+    }
+    const onChange = (e) => {
+      if (storedTheme()) return;
+      setTheme(e.matches ? 'dark' : 'light');
+    };
+    if (mq.addEventListener) mq.addEventListener('change', onChange);
+    else if (mq.addListener) mq.addListener(onChange);
+    return () => {
+      if (mq.removeEventListener) mq.removeEventListener('change', onChange);
+      else if (mq.removeListener) mq.removeListener(onChange);
+    };
+  }, []);
 
   // 对齐整秒跳动，避免 setInterval 漂移导致秒数重复/跳过
   useEffect(() => {
@@ -312,7 +347,17 @@ export default function App() {
     setGeoStatus('idle');
   }, []);
 
-  const toggleTheme = useCallback(() => setTheme((t) => (t === 'light' ? 'dark' : 'light')), []);
+  const toggleTheme = useCallback(() => {
+    setTheme((t) => {
+      const next = t === 'light' ? 'dark' : 'light';
+      try {
+        localStorage.setItem(THEME_KEY, next);
+      } catch {
+        /* localStorage 不可用（隐私模式等）时忽略持久化 */
+      }
+      return next;
+    });
+  }, []);
 
   /** 合并图纵轴比例尺模式：各自放大 ↔ 三段同比例尺（记住选择） */
   const changeScaleMode = useCallback((mode) => {

@@ -72,8 +72,8 @@ function SolarBandsChart({ days, coarse = false, unified = false, viewer = false
   const compact = W < 560;
   const M = viewer
     ? compact
-      ? { top: 20, right: 10, bottom: 22, left: 44 }
-      : { top: 22, right: 16, bottom: 24, left: 58 }
+      ? { top: 14, right: 10, bottom: 22, left: 40 }
+      : { top: 14, right: 14, bottom: 22, left: 50 }
     : compact
       ? { top: 28, right: 12, bottom: 30, left: 44 }
       : { top: 34, right: 26, bottom: 34, left: 64 };
@@ -519,7 +519,7 @@ function SolarBandsChart({ days, coarse = false, unified = false, viewer = false
             })}
             <text
               x={X(todayIdx)}
-              y={M.top - (viewer ? 7 : 10)}
+              y={M.top - (viewer ? 4 : 10)}
               textAnchor="middle"
               className="today-tag"
             >

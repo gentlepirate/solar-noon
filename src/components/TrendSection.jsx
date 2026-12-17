@@ -344,12 +344,12 @@ function TrendSection({
           <div className="chart-zoom-head">
             <span className="chart-zoom-title">同一天的三个时刻</span>
             <ScaleSeg scaleMode={scaleMode} onScaleModeChange={onScaleModeChange} />
+            <span className="chart-zoom-hint" aria-hidden="true">
+              {landscape ? (exitHintVisible ? '点右上角 ✕ 退出' : '') : '横过来看更宽'}
+            </span>
             <button type="button" className="chart-zoom-close" aria-label="关闭放大视图" autoFocus onClick={closeZoom}>
               <CloseIcon />
             </button>
-          </div>
-          <div className="chart-zoom-hint" aria-hidden="true">
-            {landscape ? (exitHintVisible ? '点右上角 ✕ 退出' : '') : '把手机横过来，看得更宽'}
           </div>
           <div className="chart-zoom-body" ref={bodyRef}>
             <SolarBandsChart days={days} unified={unified} viewer availH={bodyH} />
