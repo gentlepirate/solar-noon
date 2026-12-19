@@ -29,6 +29,7 @@ import TrendSection from './components/TrendSection.jsx';
 import RangeBar from './components/RangeBar.jsx';
 import DataTable from './components/DataTable.jsx';
 import Theory from './components/Theory.jsx';
+import Fold from './components/Fold.jsx';
 import SectionHead from './components/SectionHead.jsx';
 
 const CITY_KEY = 'solar-noon-city-v1';
@@ -493,7 +494,7 @@ export default function App() {
         </section>
 
         <footer className="footer">
-          <div className="footer-title">计算说明</div>
+          <Fold className="footer-fold" summary={<span className="footer-title">计算说明</span>}>
           <ul className="notes">
             <li>真太阳时 12:00 指太阳上中天（太阳时角为 0°）的瞬间，只取决于日期、经纬度和时区。</li>
             <li>太阳位置采用 NOAA Solar Calculator 方程组（源自 Meeus《Astronomical Algorithms》）；时刻四舍五入到秒，误差约在半分钟以内。</li>
@@ -510,6 +511,7 @@ export default function App() {
               天文计算全部在浏览器本地完成。定位会联网：PC 版一律用 IP 定位服务（ipwho.is / geojs.io）推测城市级位置；手机版先请求浏览器定位，不可用时再按 IP 推测。结果缓存在本地（IP 位置 12 小时、最近一次定位 7 天），失败时保持手动选择的城市或回退默认地点沈阳。
             </li>
           </ul>
+          </Fold>
           <div className="footer-base">
             <span>真太阳时 · 正午</span>
             <span>本地计算 · {dateLong(today)}</span>

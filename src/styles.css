@@ -131,6 +131,62 @@ a {
   padding-bottom: 8px;
 }
 
+/* ---------- 折叠面板（默认收起：次要内容不占首屏） ---------- */
+.fold-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.fold-summary {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  min-width: 0;
+}
+
+.fold-hint {
+  flex: none;
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+
+.fold-caret {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-right: 1.6px solid var(--ink-3);
+  border-bottom: 1.6px solid var(--ink-3);
+  transform: translateY(-2px) rotate(45deg);
+  transition: transform 0.18s ease, border-color 0.18s ease;
+}
+
+.fold-caret.is-open,
+.fold.is-open > .fold-btn .fold-caret {
+  transform: translateY(2px) rotate(-135deg);
+}
+
+.fold-btn:hover .fold-hint,
+.fold-btn:hover .fold-caret {
+  color: var(--accent-ink);
+  border-color: var(--accent);
+}
+
+.fold-panel {
+  margin-top: 10px;
+}
+
 /* ---------- 顶栏 ---------- */
 .topbar {
   position: sticky;
@@ -271,13 +327,13 @@ a {
 
 /* ---------- 地点栏 ---------- */
 .locbar {
-  margin-top: 28px;
+  margin-top: 22px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 16px 28px;
-  padding: 18px 22px;
+  gap: 10px 24px;
+  padding: 12px 18px;
   border: 1px solid var(--line-strong);
   border-radius: 18px;
   background: var(--bg-elev);
@@ -287,16 +343,16 @@ a {
 
 .locbar-main {
   display: flex;
-  align-items: flex-start;
-  gap: 14px;
+  align-items: center;
+  gap: 12px;
   min-width: 0;
 }
 
 .locbar-icon {
   flex: none;
-  width: 42px;
-  height: 42px;
-  border-radius: 13px;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
   display: grid;
   place-items: center;
   background: var(--accent-soft);
@@ -323,7 +379,7 @@ a {
 }
 
 .locbar-name strong {
-  font-size: 24px;
+  font-size: 21px;
   font-weight: 600;
   letter-spacing: -0.01em;
   line-height: 1.25;
@@ -356,9 +412,14 @@ a {
 }
 
 .locbar-status {
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--ink-3);
   line-height: 1.5;
+}
+
+.locbar-caveat {
+  font-size: 12px;
+  color: var(--ink-3);
 }
 
 .locbar-status.tone-warn {
@@ -370,12 +431,12 @@ a {
 }
 
 .locbar-coords {
-  margin-top: 6px;
+  margin-top: 2px;
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 2px 8px;
-  font-size: 13.5px;
+  font-size: 12.5px;
   color: var(--ink-2);
   font-variant-numeric: tabular-nums;
 }
@@ -419,7 +480,7 @@ a {
 .select-wrap select {
   appearance: none;
   -webkit-appearance: none;
-  padding: 9px 34px 9px 14px;
+  padding: 7px 32px 7px 13px;
   border-radius: 12px;
   border: 1px solid var(--line-strong);
   background: var(--bg-elev);
@@ -437,7 +498,7 @@ a {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 9px 14px;
+  padding: 7px 13px;
   border-radius: 12px;
   border: 1px solid var(--line-strong);
   background: var(--bg-elev);
@@ -461,7 +522,7 @@ a {
 
 /* ---------- 01 今日 ---------- */
 .hero {
-  margin-top: 44px;
+  margin-top: 34px;
   display: grid;
   grid-template-columns: minmax(0, 1.3fr) minmax(320px, 0.82fr);
   gap: 44px;
@@ -498,12 +559,37 @@ a {
   color: var(--ink);
 }
 
+.hero-sub {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+
+.hero-calc-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 0;
+  border: 0;
+  background: none;
+  color: var(--ink-3);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.hero-calc-btn:hover {
+  color: var(--accent-ink);
+}
+
 .hero-eq {
+  margin-top: 8px;
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 6px 18px;
-  padding-top: 14px;
+  padding-top: 12px;
   border-top: 1px solid var(--line);
 }
 
@@ -544,7 +630,6 @@ a {
 }
 
 .hero-note {
-  margin-top: 14px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -704,7 +789,7 @@ a {
 
 /* 四格数据条 */
 .stats {
-  margin-top: 40px;
+  margin-top: 32px;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   border-top: 1px solid var(--line-strong);
@@ -746,7 +831,7 @@ a {
 
 /* ---------- 区块标题 ---------- */
 .section {
-  margin-top: 76px;
+  margin-top: 64px;
 }
 
 .sec-head {
@@ -754,7 +839,7 @@ a {
   align-items: flex-start;
   flex-wrap: wrap;
   gap: 6px 14px;
-  margin-bottom: 22px;
+  margin-bottom: 16px;
 }
 
 .sec-no {
@@ -814,10 +899,13 @@ a {
 
 /* 时间范围：第一行预设按钮，第二行对数滑块 */
 .range-bar {
+  margin-bottom: 12px;
+}
+
+.range-fold .fold-panel {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  margin-bottom: 14px;
 }
 
 .range-row {
@@ -928,9 +1016,8 @@ a {
 }
 
 .range-meta {
-  margin-left: auto;
-  font-size: 12px;
-  color: var(--ink-3);
+  font-size: 12.5px;
+  color: var(--ink-2);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1605,7 +1692,7 @@ a {
 
 .theory-card {
   min-width: 0;
-  padding: 26px 26px 24px;
+  padding: 16px 20px;
   border-radius: 22px;
   border: 1px solid var(--line);
   background: var(--bg-elev);
@@ -1620,25 +1707,34 @@ a {
   color: var(--accent-ink);
 }
 
-.theory-card h3 {
-  margin: 10px 0 8px;
-  font-size: 18.5px;
+.theory-fold .fold-summary {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.theory-title {
+  font-size: 16.5px;
   font-weight: 600;
   letter-spacing: -0.01em;
   line-height: 1.4;
 }
 
-.theory-card p {
+.theory-card:has(.fold.is-open) .theory-title {
+  font-size: 18.5px;
+}
+
+.theory-card .fold-panel p {
   font-size: 14px;
   color: var(--ink-2);
   line-height: 1.78;
 }
 
-.theory-card p + p {
+.theory-card .fold-panel p + p {
   margin-top: 8px;
 }
 
-.theory-card p.theory-foot {
+.theory-card .fold-panel p.theory-foot {
   margin-top: 10px;
   font-size: 12.5px;
   color: var(--ink-3);
@@ -1697,13 +1793,12 @@ a {
 
 /* ---------- 页脚 ---------- */
 .footer {
-  margin-top: 76px;
-  padding: 28px 0 56px;
+  margin-top: 56px;
+  padding: 20px 0 48px;
   border-top: 1px solid var(--line-strong);
 }
 
 .footer-title {
-  margin-bottom: 10px;
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.16em;
@@ -1859,9 +1954,8 @@ a {
     padding: 0 18px;
   }
 
-  .range-meta {
-    margin-left: 0;
-    flex-basis: 100%;
+  .range-meta-lead {
+    display: none;
   }
 
   .range-row-slider {
@@ -1902,8 +1996,39 @@ a {
   }
 
   .locbar {
-    padding: 16px;
+    padding: 10px 12px;
+    gap: 8px 12px;
     align-items: stretch;
+  }
+
+  .locbar-actions {
+    gap: 8px;
+  }
+
+  .btn-locate {
+    padding: 7px 11px;
+    font-size: 13px;
+  }
+
+  .live-card {
+    padding: 18px 18px 16px;
+  }
+
+  .stats {
+    margin-top: 26px;
+  }
+
+  .stat {
+    padding: 12px 12px 14px;
+  }
+
+  .sec-head {
+    margin-bottom: 12px;
+  }
+
+  .footer {
+    margin-top: 44px;
+    padding-bottom: 36px;
   }
 
   .locbar-actions {
@@ -1919,7 +2044,12 @@ a {
   }
 
   .hero {
-    margin-top: 34px;
+    margin-top: 22px;
+    gap: 20px;
+  }
+
+  .hero-label {
+    margin-top: 14px;
   }
 
   .hero-time {
@@ -1965,7 +2095,7 @@ a {
   }
 
   .section {
-    margin-top: 56px;
+    margin-top: 38px;
   }
 
   .trend-card {

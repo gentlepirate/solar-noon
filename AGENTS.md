@@ -42,7 +42,7 @@ src/lib/                    纯函数层（无 React、无 DOM，全部有单元
   geoStatus.js              地点来源徽标 SRC_LABEL、geoStatusText()（含 ip 文案）
   useElementWidth.js        唯一带 React 的 lib：ResizeObserver 量容器宽度
 src/App.jsx                 唯一的状态持有者：theme / location / geoStatus / range / tableRange / now
-src/components/             纯展示组件，只接收 props，不取当前时间、不算天文（同级 *.test.jsx 是 jsdom 组件测试）
+src/components/             纯展示组件，只接收 props，不取当前时间、不算天文（同级 *.test.jsx 是 jsdom 组件测试）；Fold.jsx 是通用折叠面板（默认收起）
 src/test/                   单测公共设施：setup.js（jest-dom + ResizeObserver / rAF 兜底）、helpers.js（固定日期/城市、合成 days、matchMedia 模拟）
 e2e/                        Playwright E2E（helpers.js + layout / data / zoom / theme / pwa 五个 spec）
 vitest.config.js            Vitest：默认 node 环境，组件测试文件首行 `// @vitest-environment jsdom`
@@ -59,18 +59,18 @@ index.html                  内联脚本在首帧前恢复 data-theme 与 theme-
 ```text
 App
 ├─ Topbar(themeMode, onThemeChange) # 品牌 + GitHub 仓库链接（常量 REPO_URL）+ 主题三档（跟随系统 / 白天 / 黑夜）
-├─ LocationBar(location, geoStatus, tzOffset, onChooseCity, onLocate)
-├─ Hero(location, today, weekday, todayData, yesterdayData, tomorrowData, nowParts, tstSec)
+├─ LocationBar(location, geoStatus, tzOffset, onChooseCity, onLocate)  # 紧凑条：地点名 + 来源徽标 + 坐标/时区；状态文案只在定位中 / 失败时出现
+├─ Hero(location, today, weekday, todayData, yesterdayData, tomorrowData, nowParts, tstSec)  # 大号时刻 + 比昨天对比；拆解等式收在「计算过程」按钮里
 ├─ TrendSection(days, sideDays, presetId, onPresetChange, onSideDaysChange, scaleMode, onScaleModeChange)
 │  ├─ SectionHead
 │  ├─ RangeBar(sideDays, presetId, onPresetChange, onSideDaysChange, onDragChange)
-│  │     ← 第一行 14 个档位按钮（aria-pressed 标当前档）+ 第二行对数滑块（位置 0–10000 ↔ 3…1826 天）；本区块独立
+│  │     ← 默认收起只留一行摘要（时间范围 · 今天居中 · 前后各 N 天 · 共 M 天 · 调整）；点开才是 14 个档位按钮（aria-pressed 标当前档）+ 对数滑块（位置 0–10000 ↔ 3…1826 天）；本区块独立
 │  ├─ .chart-head（h3 + .scale-seg + 图例 .chart-zoom-btn「放大」，按钮仅 ≤720px）
 │  ├─ SolarBandsChart(days, coarse, unified)        ← 唯一的一张走势图：三段纵轴（日出 / 正午 / 日落）
 │  └─ .chart-zoom（zoomed 时挂载，role=dialog）：放大视图，内含 SolarBandsChart(days, unified, viewer, availH)
 ├─ section#table → SectionHead(no, title, meta) + RangeBar(表格自己的一套，无 onDragChange) + DataTable(tableDays)
-├─ section#theory → SectionHead + Theory(location, days, todayData)
-├─ footer（计算说明）
+├─ section#theory → SectionHead + Theory(location, days, todayData)   # 四张卡片默认收起，点标题展开
+├─ footer（计算说明：默认收起的 Fold）+ 品牌行
 └─ InstallPrompt()                  # 底部「装到桌面」悬浮条（自管状态：只监听 beforeinstallprompt / appinstalled，不接 props）
 ```
 
@@ -156,6 +156,8 @@ Hero / TrendSection / 03 区块（RangeBar + DataTable）/ Theory 只消费上�
 
 15. **PWA / 离线**：`public/manifest.webmanifest` + `public/icons/`（`start_url` / `scope` 都是 `./`，相对 manifest 解析，子路径部署自动正确；`display: standalone`；图标含 192/512 与 maskable 各两档，内容必须留在中心 80% 安全区内）。`sw.js` **不入库**，由 `vite.config.js` 的 `serviceWorker()` 插件在 `npm run build` 时按产物内容哈希生成：预缓存 `./` + `SW_STATIC`（manifest 与图标）+ 全部带哈希的 JS/CSS；缓存名 `solar-noon-<hash>` 变化即自动清旧缓存；导航请求联网优先、断网回退缓存首页，同源静态资源缓存优先，**跨域请求（IP 定位）一律不拦截**。新增 `public/` 下需要离线可用的文件时必须同步加进 `SW_STATIC`。`src/main.jsx` 只在 `import.meta.env.PROD` 下注册 `./sw.js`（dev 不注册，避免缓存干扰热更新）。`InstallPrompt` 只在 `beforeinstallprompt` 触发后出现，独立窗口（`display-mode: standalone`）与已点 ✕ 时都不显示；不要改为常驻按钮。App 的 `theme` effect 会同步更新 `<meta name="theme-color">`（浅 `#f6f4ef` / 深 `#0b111b`）。
 
+16. **紧凑与折叠**（次要内容默认收起，关键信息优先）：统一用 `src/components/Fold.jsx`（`.fold-btn` + `aria-expanded` / `aria-controls`，收起时不渲染内容，展开状态只在组件内部）。已折叠的地方：Hero 的「计算过程」拆解等式、两套 `RangeBar` 的预设按钮与滑块、原理四张卡片的正文与公式、页脚「计算说明」。地点栏只留 地点名 + 来源徽标 + 坐标/时区 + 城市下拉 + 定位按钮；状态文案只在 `tone` 不是 `ok`（定位中 / 失败）时出现，IP 推测的「城市级，可能不准」保留在坐标行（`.locbar-caveat`）。**不要**把关键信息（今日正午时刻、日出日落、走势图、逐日表）收起来；新增说明性长内容时先考虑放进 `Fold`。
+
 ## 6. 常见改动怎么下手
 
 | 想改什么 | 改哪里 | 注意 |
@@ -185,7 +187,7 @@ Hero / TrendSection / 03 区块（RangeBar + DataTable）/ Theory 只消费上�
 1. **纯函数单测**（Vitest，node 环境，`src/lib/*.test.js`）：astro / time / format / chart / range / cities / geoStatus / ipGeo / theme。
    - 独立参考值（`astro.test.js`「独立参考值对照」）：与 sunrise-sunset.org 的 UTC 时刻比较，正午容差 15 秒、日出日落 60 秒；改算法时这组不能放宽。
    - 自身基准值回归（沈阳 2026-12-16 的 noonLocal/eqTime/decl/日出日落）；算法有意改变时按新结果更新，并在 `docs/ASTRONOMY.md` 记录。
-2. **组件 / 集成测试**（Vitest + jsdom + React Testing Library，`src/components/*.test.jsx` + `src/App.test.jsx`）：文件首行写 `// @vitest-environment jsdom`；`useElementWidth.js` 用 `vi.mock` 换成可控宽高；`src/test/helpers.js` 提供固定今天（2026-12-16）、沈阳地点、合成 `days`、可切换的 `matchMedia`。覆盖：三段图的坐标/面板/胶囊/比例尺/浮层/极值标签（`SolarBandsChart`）、放大视图打开-锁横屏失败旋转-头部单行-提示一次-返回键只关浮层（`TrendSection`）、范围档位与滑块（`RangeBar`）、虚拟滚动与未来行（`DataTable`）、安装条（`InstallPrompt`）、Topbar / LocationBar / Hero / Theory（`Sections`）、以及 `App` 的主题跟随系统/手动固定、两套范围独立、定位策略（PC 仅 IP / 手机 geo→IP 兜底 / 手动城市不被覆盖）、切城市乌鲁木齐。
+2. **组件 / 集成测试**（Vitest + jsdom + React Testing Library，`src/components/*.test.jsx` + `src/App.test.jsx`）：文件首行写 `// @vitest-environment jsdom`；`useElementWidth.js` 用 `vi.mock` 换成可控宽高；`src/test/helpers.js` 提供固定今天（2026-12-16）、沈阳地点、合成 `days`、可切换的 `matchMedia`。覆盖：三段图的坐标/面板/胶囊/比例尺/浮层/极值标签（`SolarBandsChart`）、放大视图打开-锁横屏失败旋转-头部单行-提示一次-返回键只关浮层（`TrendSection`）、范围档位与滑块（`RangeBar`：**默认收起，先点 `.fold-btn` 展开再断言预设按钮 / 滑块**）、虚拟滚动与未来行（`DataTable`）、安装条（`InstallPrompt`）、Topbar / LocationBar（成功状态文案不渲染，定位失败才出现）/ Hero（点「计算过程」才出 `.hero-eq`）/ Theory（点卡片标题才出正文与公式）（`Sections`）、以及 `App` 的主题三档、两套范围独立（同样先展开）、定位策略（PC 仅 IP / 手机 geo→IP 兜底 / 手动城市不被覆盖）、切城市乌鲁木齐。
 3. **E2E**（Playwright，chromium，`e2e/*.spec.js`，对生产构建跑）：`webServer` 自动 `npm run build` + `vite preview --port 4173`；`e2e/helpers.js` 的 `prepare()` 用 `addInitScript` 种子 localStorage（默认锁沈阳，**只补缺省值，不覆盖已改过的键**）并 `page.route` 拦掉所有外部请求；`mockStandalone()` 模拟已安装独立窗口 + 锁横屏被拒 + 记录全屏调用（打到 `Element.prototype.requestFullscreen`，不要挂 `document.documentElement`——init script 执行时它可能还不存在）；`mockFullscreenDenied()` 模拟普通网页全屏被拒。五个文件：
    - `layout.spec.js`：1440 / 390 / 320 / 844×390 等宽度无横向滚动、图表宽度贴容器、放大按钮 ≤720 显示、四区块与页脚；
    - `data.spec.js`：走势图与逐日数据两套范围独立并分别记住、滑块两端与中间值、比例尺切换并记住、切城市乌鲁木齐、悬停浮层；

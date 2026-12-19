@@ -10,8 +10,12 @@ test.describe('数据交互：时间范围、比例尺、城市、悬停浮层',
 
     const trend = page.locator('#trend');
     const table = page.locator('#table');
-    await expect(trend.locator('.range-btn')).toHaveCount(14);
+    // 默认收起：只有一行摘要，展开后才有 14 个预设
+    await expect(trend.locator('.range-btn')).toHaveCount(0);
     await expect(trend.locator('.range-meta')).toContainText('共 57 天');
+    await trend.locator('.range-fold .fold-btn').click();
+    await table.locator('.range-fold .fold-btn').click();
+    await expect(trend.locator('.range-btn')).toHaveCount(14);
     await expect(table.locator('.table-scroll')).toHaveAttribute('aria-label', /共 57 天/);
 
     // 切走势图到 3 天 → 表格不变
@@ -54,6 +58,7 @@ test.describe('数据交互：时间范围、比例尺、城市、悬停浮层',
     await page.goto('/');
     await ready(page);
     const trend = page.locator('#trend');
+    await trend.locator('.range-fold .fold-btn').click();
     const slider = trend.locator('.range-slider');
     const setSlider = (v) =>
       slider.evaluate((el, val) => {

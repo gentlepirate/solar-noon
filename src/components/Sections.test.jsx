@@ -64,16 +64,35 @@ describe('SectionHead', () => {
 });
 
 describe('LocationBar · 当前计算地点', () => {
-  it('展示地点名、来源徽标、状态文案、坐标与时区', () => {
+  it('紧凑版：地点名、来源徽标、坐标与时区一行看完；成功状态文案收起来', () => {
     const { container } = render(
       <LocationBar location={SHENYANG} geoStatus="idle" tzOffset={480} onChooseCity={() => {}} onLocate={() => {}} />,
     );
     expect(container.querySelector('.locbar-name strong')).toHaveTextContent('沈阳');
     expect(container.querySelector('.src-badge')).toHaveTextContent(SRC_LABEL.manual);
-    const status = geoStatusText(SHENYANG, 'idle');
-    expect(container.querySelector('.locbar-status')).toHaveTextContent(status.text);
+    // 成功状态（tone ok）不再占一行
+    expect(geoStatusText(SHENYANG, 'idle').tone).toBe('ok');
+    expect(container.querySelector('.locbar-status')).toBeNull();
+    expect(container.querySelector('.locbar-kicker')).toBeNull();
     expect(container.querySelector('.locbar-coords')).toHaveTextContent('UTC+8');
     expect(container.querySelector('.locbar-coords')).toHaveTextContent('Asia/Shanghai');
+  });
+
+  it('IP 推测时坐标行保留「城市级，可能不准」；定位失败 / 定位中才显示状态文案', () => {
+    const { container, rerender } = render(
+      <LocationBar location={{ ...SHENYANG, source: 'ip' }} geoStatus="pc" tzOffset={480} onChooseCity={() => {}} onLocate={() => {}} />,
+    );
+    expect(container.querySelector('.src-badge')).toHaveTextContent(SRC_LABEL.ip);
+    expect(container.querySelector('.locbar-caveat')).toHaveTextContent('城市级，可能不准');
+    expect(container.querySelector('.locbar-status')).toBeNull();
+    rerender(
+      <LocationBar location={SHENYANG} geoStatus="failed" tzOffset={480} onChooseCity={() => {}} onLocate={() => {}} />,
+    );
+    expect(container.querySelector('.locbar-status')).toHaveTextContent(geoStatusText(SHENYANG, 'failed').text);
+    rerender(
+      <LocationBar location={SHENYANG} geoStatus="locating" tzOffset={480} onChooseCity={() => {}} onLocate={() => {}} />,
+    );
+    expect(container.querySelector('.locbar-status')).toHaveTextContent('正在获取定位…');
   });
 
   it('城市下拉包含全部内置城市；切换城市回调 onChooseCity', () => {
@@ -135,6 +154,12 @@ describe('Hero · 今日真太阳正午与此刻', () => {
       />,
     );
     expect(container.querySelector('.hero-time')).toHaveTextContent(fmtHMS(todayData.noonLocal));
+    // 计算拆解默认收起，点「计算过程」才展开
+    expect(container.querySelector('.hero-eq')).toBeNull();
+    const calcBtn = screen.getByRole('button', { name: /计算过程/ });
+    expect(calcBtn).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(calcBtn);
+    expect(calcBtn).toHaveAttribute('aria-expanded', 'true');
     const eq = container.querySelector('.hero-eq').textContent;
     expect(eq).toContain('12:00:00');
     expect(eq).toContain('经度修正');
@@ -198,6 +223,10 @@ describe('Theory · 原理四张卡片', () => {
     expect(cards.map((c) => c.querySelector('.theory-tag').textContent)).toEqual([
       'A · 定义', 'B · 经度修正', 'C · 均时差', 'D · 合起来',
     ]);
+    // 默认全部收起：正文与公式不渲染
+    expect(container.querySelectorAll('.formula')).toHaveLength(0);
+    expect(cards.every((c) => c.querySelector('.fold-btn').getAttribute('aria-expanded') === 'false')).toBe(true);
+    for (const c of cards) fireEvent.click(c.querySelector('.fold-btn'));
     // B 卡片公式：4 分钟 × (经度 − 120°) = 经度修正
     const bFormula = cards[1].querySelector('.formula').textContent;
     expect(bFormula).toContain(SHENYANG.lon.toFixed(2));

@@ -90,8 +90,11 @@ describe('TrendSection · 标题、比例尺切换与范围控件', () => {
     expect(screen.getByRole('button', { name: '同比例尺' })).toHaveAttribute('aria-pressed', 'true');
   });
 
-  it('范围控件：14 个预设按钮，当前档高亮，点击回调 onPresetChange', () => {
+  it('范围控件：默认收起只有摘要行，展开后 14 个预设按钮，当前档高亮，点击回调 onPresetChange', () => {
     const { container, onPresetChange } = renderTrend();
+    expect(container.querySelectorAll('.range-btns .range-btn')).toHaveLength(0);
+    expect(container.querySelector('.range-meta')).toHaveTextContent('前后各 28 天 · 共 57 天');
+    fireEvent.click(container.querySelector('.range-fold .fold-btn'));
     const btns = [...container.querySelectorAll('.range-btns .range-btn')];
     expect(btns).toHaveLength(14);
     expect(btns[0]).toHaveTextContent('3 天');

@@ -11,6 +11,8 @@ afterEach(() => {
 });
 
 describe('RangeBar · 时间范围控件（走势图 / 逐日数据各自一份）', () => {
+  const open = (container) => fireEvent.click(container.querySelector('.fold-btn'));
+
   const baseProps = (over = {}) => ({
     sideDays: 28,
     presetId: '4w',
@@ -19,9 +21,25 @@ describe('RangeBar · 时间范围控件（走势图 / 逐日数据各自一份�
     ...over,
   });
 
+  it('默认收起：只有一行摘要（前后各 N 天 · 共 M 天），展开后才有 14 个预设按钮', () => {
+    const { container } = render(<RangeBar {...baseProps()} />);
+    const toggle = container.querySelector('.fold-btn');
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(container.querySelector('.range-meta')).toHaveTextContent('今天居中 · 前后各 28 天 · 共 57 天');
+    expect(container.querySelectorAll('.range-btn')).toHaveLength(0);
+    expect(container.querySelector('.range-slider')).toBeNull();
+    open(container);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(container.querySelectorAll('.range-btn')).toHaveLength(RANGE_PRESETS.length);
+    expect(container.querySelector('.range-slider')).toBeTruthy();
+    open(container);
+    expect(container.querySelectorAll('.range-btn')).toHaveLength(0);
+  });
+
   it('14 个预设按钮（3 天 … 5 年），当前档 aria-pressed + is-on，点击回调 onPresetChange', () => {
     const onPresetChange = vi.fn();
     const { container } = render(<RangeBar {...baseProps({ onPresetChange })} />);
+    open(container);
     const btns = [...container.querySelectorAll('.range-btn')];
     expect(btns.map((b) => b.textContent)).toEqual(RANGE_PRESETS.map((p) => p.label));
     const on = container.querySelector('.range-btn.is-on');
@@ -34,6 +52,7 @@ describe('RangeBar · 时间范围控件（走势图 / 逐日数据各自一份�
 
   it('自定义天数（presetId=null）时没有按钮高亮，说明文案与滑块 aria-valuetext 同步', () => {
     const { container } = render(<RangeBar {...baseProps({ sideDays: 35, presetId: null })} />);
+    open(container);
     expect(container.querySelectorAll('.range-btn.is-on')).toHaveLength(0);
     const slider = container.querySelector('.range-slider');
     expect(slider).toHaveAttribute('min', '0');
@@ -52,6 +71,7 @@ describe('RangeBar · 时间范围控件（走势图 / 逐日数据各自一份�
     const onDragChange = vi.fn();
     const onSideDaysChange = vi.fn();
     const { container, rerender } = render(<RangeBar {...baseProps({ onDragChange, onSideDaysChange })} />);
+    open(container);
     const slider = container.querySelector('.range-slider');
     expect(Number(slider.value)).toBe(daysToSlider(28));
 
@@ -78,6 +98,7 @@ describe('RangeBar · 时间范围控件（走势图 / 逐日数据各自一份�
 
   it('groupLabel 透传到 role=group 与滑块 aria-label', () => {
     const { container } = render(<RangeBar {...baseProps({ label: '时间范围', groupLabel: '逐日数据的时间范围（今天居中）' })} />);
+    open(container);
     expect(container.querySelector('.range-bar')).toHaveAttribute('aria-label', '逐日数据的时间范围（今天居中）');
     expect(container.querySelector('.range-slider').getAttribute('aria-label')).toContain('逐日数据的时间范围（今天居中）');
   });

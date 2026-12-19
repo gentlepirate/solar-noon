@@ -1,13 +1,15 @@
+import { useState } from 'react';
 import { changeText, durationWords, fmtClock, fmtHM, fmtHMS, signedDurationWords } from '../lib/format.js';
 import { dateLong } from '../lib/time.js';
 
 /**
- * 今日主区：
- * - 左：今日真太阳正午（大号钟表时刻）+ 计算拆解 + 与昨天对比
+ * 今日主区（紧凑版）：
+ * - 左：今日真太阳正午（大号钟表时刻）+ 与昨天对比 + 可展开的「计算过程」
  * - 右：此刻真太阳时实时秒表、白昼进度条、距下一次真太阳正午倒计时
  * - 下：日出 / 日落 / 昼长 / 正午太阳高度
  */
 export default function Hero({ location, today, weekday, todayData, yesterdayData, tomorrowData, nowParts, tstSec }) {
+  const [calcOpen, setCalcOpen] = useState(false);
   const nowSec = nowParts.hh * 3600 + nowParts.mm * 60 + nowParts.ss;
   const noonSec = todayData.noonLocal * 60;
   const diff = noonSec - nowSec;
@@ -25,7 +27,7 @@ export default function Hero({ location, today, weekday, todayData, yesterdayDat
   } else {
     cdLabel = '距明日真太阳正午';
     cdValue = fmtClock(86400 - nowSec + tomorrowData.noonLocal * 60);
-    cdNote = `今日正午已过 ${fmtClock(nowSec - noonSec)}`;
+    cdNote = '今日正午已过 ' + fmtClock(nowSec - noonSec);
   }
 
   // 拆解公式：12:00:00 + 经度项 + 均时差项 = 真太阳正午
@@ -38,6 +40,7 @@ export default function Hero({ location, today, weekday, todayData, yesterdayDat
   const hasSun = rise != null && set != null;
   const noonAltitude = 90 - Math.abs(location.lat - todayData.decl);
   const trendWord = changeSec > 0.5 ? '正午仍在一天天推迟' : changeSec < -0.5 ? '正午开始提前了' : '';
+  const noteText = '比昨天' + changeText(changeSec) + (trendWord ? ' · ' + trendWord : '');
 
   const stats = [
     {
@@ -57,7 +60,7 @@ export default function Hero({ location, today, weekday, todayData, yesterdayDat
     },
     {
       label: '正午太阳高度',
-      value: `${noonAltitude.toFixed(1)}°`,
+      value: noonAltitude.toFixed(1) + '°',
       sub: '太阳与地平面的夹角',
     },
   ];
@@ -73,20 +76,32 @@ export default function Hero({ location, today, weekday, todayData, yesterdayDat
           <div className="hero-label">真太阳正午 · 钟表时刻</div>
           <div className="hero-time">{fmtHMS(todayData.noonLocal)}</div>
 
-          <div className="hero-eq" aria-label="正午时刻的计算拆解">
-            <span className="eq-term"><b>12:00:00</b><em>区时正午</em></span>
-            <span className="eq-term"><b>{signedDurationWords(lonTermMin)}</b><em>经度修正</em></span>
-            <span className="eq-term"><b>{signedDurationWords(eqtTermMin)}</b><em>均时差</em></span>
-            {/* 把等号和结果绑在一起，换行时不会把 "=" 单独留在行尾 */}
-            <span className="eq-tail">
-              <span className="eq-op">=</span>
-              <span className="eq-term eq-result"><b>{fmtHMS(todayData.noonLocal)}</b><em>真太阳正午</em></span>
-            </span>
+          <div className="hero-sub">
+            <div className="hero-note">{noteText}</div>
+            <button
+              type="button"
+              className="hero-calc-btn"
+              aria-expanded={calcOpen}
+              aria-controls="hero-calc"
+              onClick={() => setCalcOpen((v) => !v)}
+            >
+              计算过程
+              <span className={'fold-caret' + (calcOpen ? ' is-open' : '')} aria-hidden="true" />
+            </button>
           </div>
 
-          <div className="hero-note">
-            比昨天{changeText(changeSec)}{trendWord ? ` · ${trendWord}` : ''}
-          </div>
+          {calcOpen && (
+            <div className="hero-eq" id="hero-calc" aria-label="正午时刻的计算拆解">
+              <span className="eq-term"><b>12:00:00</b><em>区时正午</em></span>
+              <span className="eq-term"><b>{signedDurationWords(lonTermMin)}</b><em>经度修正</em></span>
+              <span className="eq-term"><b>{signedDurationWords(eqtTermMin)}</b><em>均时差</em></span>
+              {/* 把等号和结果绑在一起，换行时不会把 "=" 单独留在行尾 */}
+              <span className="eq-tail">
+                <span className="eq-op">=</span>
+                <span className="eq-term eq-result"><b>{fmtHMS(todayData.noonLocal)}</b><em>真太阳正午</em></span>
+              </span>
+            </div>
+          )}
         </div>
 
         <aside className="live-card" aria-label="此刻真太阳时">
@@ -100,18 +115,18 @@ export default function Hero({ location, today, weekday, todayData, yesterdayDat
           </div>
 
           <div className="daylight">
-            <div className="dl-track" role="img" aria-label={hasSun ? `一天 24 小时的示意图：白昼从 ${fmtHM(rise)} 到 ${fmtHM(set)}` : '白昼示意'}>
+            <div className="dl-track" role="img" aria-label={hasSun ? '一天 24 小时的示意图：白昼从 ' + fmtHM(rise) + ' 到 ' + fmtHM(set) : '白昼示意'}>
               {hasSun && (
                 <span
                   className="dl-day"
-                  style={{ left: `${(rise / 1440) * 100}%`, width: `${((set - rise) / 1440) * 100}%` }}
+                  style={{ left: (rise / 1440) * 100 + '%', width: ((set - rise) / 1440) * 100 + '%' }}
                 />
               )}
-              <span className="dl-now" style={{ left: `${(nowSec / 86400) * 100}%` }} title="此刻" />
+              <span className="dl-now" style={{ left: (nowSec / 86400) * 100 + '%' }} title="此刻" />
             </div>
             <div className="dl-labels">
-              <span>{hasSun ? `日出 ${fmtHM(rise)}` : '—'}</span>
-              <span>{hasSun ? `日落 ${fmtHM(set)}` : '—'}</span>
+              <span>{hasSun ? '日出 ' + fmtHM(rise) : '—'}</span>
+              <span>{hasSun ? '日落 ' + fmtHM(set) : '—'}</span>
             </div>
           </div>
 

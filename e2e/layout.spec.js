@@ -59,6 +59,12 @@ test.describe('布局与响应式（1440 / 900 / 720 / 390 / 320）', () => {
     for (const id of ['#trend', '#table', '#theory']) await expect(page.locator(id)).toBeVisible();
     await expect(page.locator('.hero-time')).toBeVisible();
     await expect(page.locator('.footer')).toBeVisible();
+    // 次要内容默认收起：原理四张卡片只剩标题行，计算说明与时间范围预设不占地方
     await expect(page.locator('.theory-card')).toHaveCount(4);
+    await expect(page.locator('.theory-card .formula')).toHaveCount(0);
+    await expect(page.locator('.notes')).toHaveCount(0);
+    await expect(page.locator('.range-btn')).toHaveCount(0);
+    await expect(page.locator('.hero-eq')).toHaveCount(0);
+    await expect(page.locator('.locbar-kicker')).toHaveCount(0);
   });
 });

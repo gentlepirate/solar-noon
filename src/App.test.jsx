@@ -158,6 +158,11 @@ describe('App · 走势图与逐日数据的时间范围各自独立', () => {
     const { container, unmount } = render(<App />);
     const trend = container.querySelector('#trend');
     const table = container.querySelector('#table');
+    // 两套时间范围默认收起，摘要行仍可见
+    expect(trend.querySelectorAll('.range-btn')).toHaveLength(0);
+    expect(within(trend).getByText(/前后各 28 天 · 共 57 天/)).toBeTruthy();
+    fireEvent.click(trend.querySelector('.range-fold .fold-btn'));
+    fireEvent.click(table.querySelector('.range-fold .fold-btn'));
 
     fireEvent.click(within(trend).getByRole('button', { name: '3 天' }));
     expect(within(trend).getByText(/前后各 3 天 · 共 7 天/)).toBeTruthy();
@@ -202,8 +207,8 @@ describe('App · 定位策略（PC 一律 IP；手机浏览器定位优先，失
     expect(geo.getCurrentPosition).not.toHaveBeenCalled();
     expect(globalThis.fetch).toHaveBeenCalledWith('https://ipwho.is/?lang=zh-CN', expect.anything());
     expect(container.querySelector('.locbar-name strong')).toHaveTextContent('乌鲁木齐');
-    expect(container.querySelector('.locbar-status').textContent).toContain('PC 版按 IP 推测');
-    expect(container.querySelector('.locbar-status').textContent).toContain('城市级，可能不准');
+    expect(container.querySelector('.locbar-status')).toBeNull();
+    expect(container.querySelector('.locbar-caveat').textContent).toContain('城市级，可能不准');
     expect(localStorage.getItem('solar-noon-loc-v1')).toBeTruthy();
     unmount();
 
@@ -246,7 +251,8 @@ describe('App · 定位策略（PC 一律 IP；手机浏览器定位优先，失
     const { container } = render(<App />);
     await waitFor(() => expect(container.querySelector('.src-badge')).toHaveTextContent(SRC_LABEL.ip));
     expect(container.querySelector('.locbar-name strong')).toHaveTextContent('上海');
-    expect(container.querySelector('.locbar-status').textContent).toContain('浏览器定位不可用，按 IP 推测');
+    expect(container.querySelector('.locbar-status')).toBeNull();
+    expect(container.querySelector('.locbar-caveat').textContent).toContain('城市级，可能不准');
   });
 
   it('手机：浏览器定位被拒且 IP 也失败 → 默认沈阳 + failed 文案', async () => {

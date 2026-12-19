@@ -7,11 +7,12 @@ import {
   daysToSlider,
   sliderToDays,
 } from '../lib/range.js';
+import Fold from './Fold.jsx';
 
 /**
  * 时间范围控件（走势图与逐日数据各用一份，互相独立）：
- * - 第一行：14 个预设按钮（3 天 … 5 年，今天居中）；
- * - 第二行：对数滑块（前后 3 天 ↔ 1826 天）+「今天居中 · 前后各 N 天 · 共 M 天」。
+ * - 收起时只有一行摘要：时间范围 · 今天居中 · 前后各 N 天 · 共 M 天 · 调整；
+ * - 展开后：14 个预设按钮（3 天 … 5 年，今天居中）+ 对数滑块（前后 3 天 ↔ 1826 天）。
  * 拖动时先动本地位置（rAF 节流）再回调 onSideDaysChange(n)；
  * onDragChange(true / false) 在开始拖动与停手 160ms 后触发（走势图用它切到抽稀路径）。
  */
@@ -58,45 +59,52 @@ function RangeBar({ sideDays, presetId, onPresetChange, onSideDaysChange, onDrag
   };
 
   const total = sideDays * 2 + 1;
-  const group = groupLabel || `${label}（今天居中）`;
+  const group = groupLabel || label + '（今天居中）';
+  const summary = (
+    <>
+      <span className="range-label">{label}</span>
+      <span className="range-meta">
+        <span className="range-meta-lead">今天居中 · </span>
+        前后各 {sideDays} 天 · 共 {total} 天
+      </span>
+    </>
+  );
   return (
     <div className="range-bar" role="group" aria-label={group}>
-      <div className="range-row">
-        <span className="range-label">{label}</span>
-        <div className="range-btns">
-          {RANGE_PRESETS.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              className={`range-btn${p.before === sideDays && presetId === p.id ? ' is-on' : ''}`}
-              aria-pressed={presetId === p.id}
-              title={`前后各 ${p.before} 天，共 ${p.before + p.after + 1} 天`}
-              onClick={() => onPresetChange(p.id)}
-            >
-              {p.label}
-            </button>
-          ))}
+      <Fold className="range-fold" summary={summary} hint>
+        <div className="range-row">
+          <div className="range-btns">
+            {RANGE_PRESETS.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                className={'range-btn' + (p.before === sideDays && presetId === p.id ? ' is-on' : '')}
+                aria-pressed={presetId === p.id}
+                title={'前后各 ' + p.before + ' 天，共 ' + (p.before + p.after + 1) + ' 天'}
+                onClick={() => onPresetChange(p.id)}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
-      <div className="range-row range-row-slider">
-        <span className="range-end">前后 {MIN_SIDE_DAYS} 天</span>
-        <input
-          type="range"
-          className="range-slider"
-          min="0"
-          max={SLIDER_MAX}
-          step="1"
-          value={pos}
-          onChange={(e) => handleSlider(Number(e.target.value))}
-          aria-label={`${group}：对数滑块（前后 ${MIN_SIDE_DAYS} 天到 ${MAX_SIDE_DAYS} 天）`}
-          aria-valuetext={`前后各 ${sideDays} 天，共 ${total} 天`}
-          title="对数刻度滑块：小范围更好调；最长前后各 5 年，共 3653 天（约十年）"
-        />
-        <span className="range-end">前后 5 年</span>
-        <span className="range-meta">
-          今天居中 · 前后各 {sideDays} 天 · 共 {total} 天
-        </span>
-      </div>
+        <div className="range-row range-row-slider">
+          <span className="range-end">前后 {MIN_SIDE_DAYS} 天</span>
+          <input
+            type="range"
+            className="range-slider"
+            min="0"
+            max={SLIDER_MAX}
+            step="1"
+            value={pos}
+            onChange={(e) => handleSlider(Number(e.target.value))}
+            aria-label={group + '：对数滑块（前后 ' + MIN_SIDE_DAYS + ' 天到 ' + MAX_SIDE_DAYS + ' 天）'}
+            aria-valuetext={'前后各 ' + sideDays + ' 天，共 ' + total + ' 天'}
+            title="对数刻度滑块：小范围更好调；最长前后各 5 年，共 3653 天（约十年）"
+          />
+          <span className="range-end">前后 5 年</span>
+        </div>
+      </Fold>
     </div>
   );
 }
