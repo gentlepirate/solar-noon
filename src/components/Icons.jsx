@@ -29,6 +29,16 @@ export function MoonIcon({ size = 15 }) {
   );
 }
 
+/** 跟随系统：显示器图标 */
+export function SystemIcon({ size = 15 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="3" y="4.5" width="18" height="12.5" rx="2.2" />
+      <path d="M9 20.5h6M12 17v3.5" />
+    </svg>
+  );
+}
+
 export function GitHubIcon({ size = 15 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import Topbar from './Topbar.jsx';
 import SectionHead from './SectionHead.jsx';
 import LocationBar from './LocationBar.jsx';
@@ -18,18 +18,34 @@ const todayData = days[28];
 const yesterdayData = days[27];
 const tomorrowData = days[29];
 
-describe('Topbar · 品牌、GitHub 链接与主题切换', () => {
-  it('GitHub 链接指向仓库；主题按钮标签随当前主题切换', () => {
-    const onToggleTheme = vi.fn();
-    const { rerender } = render(<Topbar theme="light" onToggleTheme={onToggleTheme} />);
+describe('Topbar · 品牌、GitHub 链接与主题三档切换', () => {
+  it('GitHub 链接指向仓库；主题控件有跟随系统 / 白天 / 黑夜三档，默认高亮跟随系统', () => {
+    const onThemeChange = vi.fn();
+    const { rerender } = render(<Topbar themeMode="system" onThemeChange={onThemeChange} />);
     const gh = screen.getByRole('link', { name: '在 GitHub 上查看项目源码' });
     expect(gh).toHaveAttribute('href', 'https://github.com/gentlepirate/solar-noon');
     expect(gh).toHaveAttribute('rel', expect.stringContaining('noopener'));
-    const btn = screen.getByRole('button', { name: '切换到深色主题' });
-    fireEvent.click(btn);
-    expect(onToggleTheme).toHaveBeenCalledTimes(1);
-    rerender(<Topbar theme="dark" onToggleTheme={onToggleTheme} />);
-    expect(screen.getByRole('button', { name: '切换到浅色主题' })).toBeTruthy();
+    const group = screen.getByRole('group', { name: '主题外观' });
+    expect(group).toBeTruthy();
+    expect(within(group).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual([
+      '跟随系统',
+      '白天',
+      '黑夜',
+    ]);
+    expect(screen.getByRole('button', { name: '跟随系统' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: '白天' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('button', { name: '黑夜' })).toHaveAttribute('aria-pressed', 'false');
+
+    fireEvent.click(screen.getByRole('button', { name: '黑夜' }));
+    expect(onThemeChange).toHaveBeenCalledWith('dark');
+    fireEvent.click(screen.getByRole('button', { name: '白天' }));
+    expect(onThemeChange).toHaveBeenCalledWith('light');
+    fireEvent.click(screen.getByRole('button', { name: '跟随系统' }));
+    expect(onThemeChange).toHaveBeenCalledWith('system');
+
+    rerender(<Topbar themeMode="dark" onThemeChange={onThemeChange} />);
+    expect(screen.getByRole('button', { name: '黑夜' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: '跟随系统' })).toHaveAttribute('aria-pressed', 'false');
     expect(screen.getByText('本地计算 · 定位时联网')).toBeTruthy();
   });
 });

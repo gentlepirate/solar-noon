@@ -22,29 +22,48 @@ test.describe('主题：默认跟随系统，手动切换后固定', () => {
     }
   });
 
-  test('未手动选择时跟随系统切换实时变化；手动切换后写入 v2 并固定', async ({ page }) => {
+  test('三档主题：默认跟随系统，选白天/黑夜后写入 v2 固定，选跟随系统后恢复实时跟随', async ({ page }) => {
     await page.emulateMedia({ colorScheme: 'light' });
     await prepare(page);
     await page.goto('/');
     await ready(page);
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+    // 三档控件齐全，默认高亮跟随系统
+    await expect(page.locator('.theme-toggle .tt-opt')).toHaveCount(3);
+    await expect(page.getByRole('button', { name: '跟随系统' })).toHaveAttribute('aria-pressed', 'true');
 
     // 系统切深色 → 实时跟随，不写 localStorage
     await page.emulateMedia({ colorScheme: 'dark' });
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     expect(await page.evaluate(() => localStorage.getItem('solar-noon-theme-v2'))).toBeNull();
 
-    // 手动切回浅色 → 写入 v2
-    await page.getByRole('button', { name: '切换到浅色主题' }).click();
+    // 选「白天」→ 写入 v2 并固定
+    await page.getByRole('button', { name: '白天' }).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
     expect(await page.evaluate(() => localStorage.getItem('solar-noon-theme-v2'))).toBe('light');
+    await expect(page.getByRole('button', { name: '白天' })).toHaveAttribute('aria-pressed', 'true');
 
-    // 之后系统怎么变都不覆盖手动选择
+    // 之后系统怎么变都不覆盖手动选择，刷新后保持
     await page.emulateMedia({ colorScheme: 'light' });
     await page.emulateMedia({ colorScheme: 'dark' });
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
     await page.reload();
     await ready(page);
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+    await expect(page.getByRole('button', { name: '白天' })).toHaveAttribute('aria-pressed', 'true');
+
+    // 选「黑夜」→ 写入 dark
+    await page.getByRole('button', { name: '黑夜' }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    expect(await page.evaluate(() => localStorage.getItem('solar-noon-theme-v2'))).toBe('dark');
+
+    // 选「跟随系统」→ 删掉 v2，立刻跟随当前系统（此时系统是深色）
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.getByRole('button', { name: '跟随系统' }).click();
+    expect(await page.evaluate(() => localStorage.getItem('solar-noon-theme-v2'))).toBeNull();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await expect(page.getByRole('button', { name: '跟随系统' })).toHaveAttribute('aria-pressed', 'true');
+    await page.emulateMedia({ colorScheme: 'light' });
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   });
 });

@@ -16,7 +16,7 @@
     <meta name="apple-mobile-web-app-title" content="真太阳正午" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <script>
-      // 首帧前恢复主题与地址栏 / 状态栏配色，避免闪白：手动选过就用存的，否则跟随系统深浅色
+      // 首帧前恢复主题与地址栏 / 状态栏配色，避免闪白：手动选过白天 / 黑夜就用存的，否则（跟随系统）用系统深浅色
       try {
         var saved = localStorage.getItem('solar-noon-theme-v2');
         var t = saved === 'dark' || saved === 'light'

@@ -20,7 +20,7 @@ import {
   parseSavedRange,
 } from './lib/range.js';
 import { IP_CACHE_KEY, fetchIpLocation, isFreshIpCache } from './lib/ipGeo.js';
-import { initialTheme, readStoredTheme, writeStoredTheme } from './lib/theme.js';
+import { prefersDarkScheme, readThemeMode, resolveTheme, writeStoredTheme } from './lib/theme.js';
 import Topbar from './components/Topbar.jsx';
 import InstallPrompt from './components/InstallPrompt.jsx';
 import LocationBar from './components/LocationBar.jsx';
@@ -163,7 +163,10 @@ function initialBoot() {
  *   - 结果写入 solar-noon-loc-v1 保存 7 天，下次打开直接复用；点「重新定位」强制刷新。
  */
 export default function App() {
-  const [theme, setTheme] = useState(initialTheme);
+  // 主题三档：跟随系统（默认）/ 白天 / 黑夜；实际深浅色由 themeMode + 系统偏好算出来
+  const [themeMode, setThemeMode] = useState(readThemeMode);
+  const [systemDark, setSystemDark] = useState(prefersDarkScheme);
+  const theme = resolveTheme(themeMode, systemDark);
   const [boot] = useState(initialBoot);
   const [location, setLocation] = useState(boot.location);
   const [geoStatus, setGeoStatus] = useState(boot.geoStatus);
@@ -180,7 +183,7 @@ export default function App() {
     if (themeMeta) themeMeta.setAttribute('content', theme === 'dark' ? '#0b111b' : '#f6f4ef');
   }, [theme]);
 
-  // 没有手动选过主题时跟随系统深浅色切换（手动选过就固定，不再被系统覆盖）
+  // 始终监听系统深浅色：themeMode === 'system' 时实时跟随；手动选白天 / 黑夜时由 resolveTheme 覆盖
   useEffect(() => {
     let mq;
     try {
@@ -188,10 +191,7 @@ export default function App() {
     } catch {
       return undefined;
     }
-    const onChange = (e) => {
-      if (readStoredTheme()) return;
-      setTheme(e.matches ? 'dark' : 'light');
-    };
+    const onChange = (e) => setSystemDark(!!e.matches);
     if (mq.addEventListener) mq.addEventListener('change', onChange);
     else if (mq.addListener) mq.addListener(onChange);
     return () => {
@@ -322,12 +322,11 @@ export default function App() {
     setGeoStatus('idle');
   }, []);
 
-  const toggleTheme = useCallback(() => {
-    setTheme((t) => {
-      const next = t === 'light' ? 'dark' : 'light';
-      writeStoredTheme(next);
-      return next;
-    });
+  /** 切换主题三档：跟随系统（删掉手动选择）/ 白天 / 黑夜（记住） */
+  const changeThemeMode = useCallback((mode) => {
+    const next = mode === 'light' || mode === 'dark' ? mode : 'system';
+    writeStoredTheme(next);
+    setThemeMode(next);
   }, []);
 
   /** 合并图纵轴比例尺模式：各自放大 ↔ 三段同比例尺（记住选择） */
@@ -439,7 +438,7 @@ export default function App() {
 
   return (
     <div className="app" id="top">
-      <Topbar theme={theme} onToggleTheme={toggleTheme} />
+      <Topbar themeMode={themeMode} onThemeChange={changeThemeMode} />
 
       <main className="wrap">
         <LocationBar

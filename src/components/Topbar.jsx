@@ -1,10 +1,16 @@
-import { BrandMark, GitHubIcon, MoonIcon, SunIcon } from './Icons.jsx';
+import { BrandMark, GitHubIcon, MoonIcon, SunIcon, SystemIcon } from './Icons.jsx';
 
 const REPO_URL = 'https://github.com/gentlepirate/solar-noon';
 
-/** 顶栏：品牌 + 主题切换（浅色为默认，深色通过 data-theme 切换） */
-export default function Topbar({ theme, onToggleTheme }) {
-  const next = theme === 'light' ? '深色' : '浅色';
+/** 主题三档：跟随系统（默认）/ 白天 / 黑夜 */
+const THEME_OPTIONS = [
+  { mode: 'system', label: '跟随系统', title: '跟随系统：外观随手机 / 电脑的深浅色设置自动切换（默认）', Icon: SystemIcon, size: 15 },
+  { mode: 'light', label: '白天', title: '白天：浅色主题', Icon: SunIcon, size: 15 },
+  { mode: 'dark', label: '黑夜', title: '黑夜：深色主题', Icon: MoonIcon, size: 14 },
+];
+
+/** 顶栏：品牌 + 主题三档切换（跟随系统 / 白天 / 黑夜） */
+export default function Topbar({ themeMode = 'system', onThemeChange }) {
   return (
     <header className="topbar">
       <div className="wrap topbar-inner">
@@ -26,16 +32,22 @@ export default function Topbar({ theme, onToggleTheme }) {
             <GitHubIcon size={15} />
             <span>GitHub</span>
           </a>
-          <button
-            className="theme-toggle"
-            type="button"
-            onClick={onToggleTheme}
-            aria-label={`切换到${next}主题`}
-            title={`切换到${next}主题`}
-          >
-            <span className={`tt-opt ${theme === 'light' ? 'is-on' : ''}`}><SunIcon size={15} /></span>
-            <span className={`tt-opt ${theme === 'dark' ? 'is-on' : ''}`}><MoonIcon size={14} /></span>
-          </button>
+          <div className="theme-toggle" role="group" aria-label="主题外观">
+            {THEME_OPTIONS.map(({ mode, label, title, Icon, size }) => (
+              <button
+                key={mode}
+                type="button"
+                className={`tt-opt${themeMode === mode ? ' is-on' : ''}`}
+                aria-pressed={themeMode === mode}
+                aria-label={label}
+                title={title}
+                onClick={() => onThemeChange && onThemeChange(mode)}
+              >
+                <Icon size={size} />
+                <span className="tt-label">{label}</span>
+              </button>
+            ))}
+          </div>
         </div>
       </div>
     </header>

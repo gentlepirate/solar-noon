@@ -88,13 +88,14 @@ describe('App · 页面集成（手动城市，离线可算）', () => {
   });
 });
 
-describe('App · 主题：默认跟随系统，手动切换后固定', () => {
-  it('系统深色 → data-theme=dark；系统浅色 → light；不写 localStorage', () => {
+describe('App · 主题三档：跟随系统（默认）/ 白天 / 黑夜', () => {
+  it('默认跟随系统：系统深色 → data-theme=dark；系统浅色 → light；不写 localStorage', () => {
     seedManualCity();
     mm.set('(prefers-color-scheme: dark)', true);
     render(<App />);
     expect(document.documentElement.dataset.theme).toBe('dark');
     expect(localStorage.getItem('solar-noon-theme-v2')).toBeNull();
+    expect(screen.getByRole('button', { name: '跟随系统' })).toHaveAttribute('aria-pressed', 'true');
     cleanup();
     mm.set('(prefers-color-scheme: dark)', false);
     render(<App />);
@@ -102,7 +103,7 @@ describe('App · 主题：默认跟随系统，手动切换后固定', () => {
     expect(localStorage.getItem('solar-noon-theme-v2')).toBeNull();
   });
 
-  it('未手动选择时系统深浅色变化实时跟随', () => {
+  it('跟随系统时，系统深浅色变化实时跟随', () => {
     seedManualCity();
     render(<App />);
     expect(document.documentElement.dataset.theme).toBe('light');
@@ -112,12 +113,13 @@ describe('App · 主题：默认跟随系统，手动切换后固定', () => {
     expect(document.documentElement.dataset.theme).toBe('light');
   });
 
-  it('点切换按钮：写入 solar-noon-theme-v2 并固定，刷新后保持，之后不再被系统覆盖', () => {
+  it('点「黑夜」/「白天」：写入 v2 并固定，刷新后保持，不再被系统覆盖', () => {
     seedManualCity();
     const { unmount } = render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: '切换到深色主题' }));
+    fireEvent.click(screen.getByRole('button', { name: '黑夜' }));
     expect(document.documentElement.dataset.theme).toBe('dark');
     expect(localStorage.getItem('solar-noon-theme-v2')).toBe('dark');
+    expect(screen.getByRole('button', { name: '黑夜' })).toHaveAttribute('aria-pressed', 'true');
     // 手动选过之后系统变化不再覆盖
     act(() => mm.set('(prefers-color-scheme: dark)', false));
     expect(document.documentElement.dataset.theme).toBe('dark');
@@ -126,9 +128,27 @@ describe('App · 主题：默认跟随系统，手动切换后固定', () => {
     mm.set('(prefers-color-scheme: dark)', false);
     render(<App />);
     expect(document.documentElement.dataset.theme).toBe('dark');
-    expect(screen.getByRole('button', { name: '切换到浅色主题' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: '切换到浅色主题' }));
+    expect(screen.getByRole('button', { name: '黑夜' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: '白天' }));
+    expect(document.documentElement.dataset.theme).toBe('light');
     expect(localStorage.getItem('solar-noon-theme-v2')).toBe('light');
+    expect(screen.getByRole('button', { name: '白天' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('点「跟随系统」：删掉 v2，立刻回到跟随系统并继续随系统变化', () => {
+    seedManualCity();
+    mm.set('(prefers-color-scheme: dark)', true);
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: '白天' }));
+    expect(document.documentElement.dataset.theme).toBe('light');
+    expect(localStorage.getItem('solar-noon-theme-v2')).toBe('light');
+    // 系统此时是深色，切回跟随系统 → 立刻变深色
+    fireEvent.click(screen.getByRole('button', { name: '跟随系统' }));
+    expect(localStorage.getItem('solar-noon-theme-v2')).toBeNull();
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(screen.getByRole('button', { name: '跟随系统' })).toHaveAttribute('aria-pressed', 'true');
+    act(() => mm.set('(prefers-color-scheme: dark)', false));
+    expect(document.documentElement.dataset.theme).toBe('light');
   });
 });
 

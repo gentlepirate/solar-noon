@@ -229,7 +229,6 @@ a {
   border-radius: 999px;
   border: 1px solid var(--line-strong);
   background: var(--bg-elev);
-  cursor: pointer;
   transition: border-color 0.15s ease;
 }
 
@@ -238,18 +237,36 @@ a {
 }
 
 .tt-opt {
-  width: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 30px;
   height: 28px;
-  display: grid;
-  place-items: center;
+  padding: 0 9px;
+  border: 0;
   border-radius: 999px;
+  background: none;
   color: var(--ink-3);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
   transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.tt-opt:hover {
+  color: var(--ink);
 }
 
 .tt-opt.is-on {
   background: var(--accent-soft);
   color: var(--accent-ink);
+}
+
+.tt-opt svg {
+  flex: none;
 }
 
 /* ---------- 地点栏 ---------- */
@@ -1781,6 +1798,15 @@ a {
     display: none;
   }
 
+  .tt-opt {
+    width: 30px;
+    padding: 0;
+  }
+
+  .tt-label {
+    display: none;
+  }
+
   .brand-sub {
     display: none;
   }
@@ -1792,6 +1818,39 @@ a {
 
   .gh-link span {
     display: none;
+  }
+}
+
+@media (max-width: 390px) {
+  .topbar-inner {
+    gap: 10px;
+  }
+
+  .brand {
+    gap: 8px;
+  }
+
+  .brand-name {
+    font-size: 14px;
+  }
+
+  .topbar-right {
+    gap: 8px;
+  }
+
+  .gh-link {
+    width: 32px;
+    height: 32px;
+  }
+
+  .theme-toggle {
+    gap: 1px;
+    padding: 2px;
+  }
+
+  .tt-opt {
+    width: 27px;
+    height: 27px;
   }
 }
 

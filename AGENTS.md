@@ -58,7 +58,7 @@ index.html                  内联脚本在首帧前恢复 data-theme 与 theme-
 
 ```text
 App
-├─ Topbar(theme, onToggleTheme)     # 品牌 + GitHub 仓库链接（常量 REPO_URL）+ 主题切换
+├─ Topbar(themeMode, onThemeChange) # 品牌 + GitHub 仓库链接（常量 REPO_URL）+ 主题三档（跟随系统 / 白天 / 黑夜）
 ├─ LocationBar(location, geoStatus, tzOffset, onChooseCity, onLocate)
 ├─ Hero(location, today, weekday, todayData, yesterdayData, tomorrowData, nowParts, tstSec)
 ├─ TrendSection(days, sideDays, presetId, onPresetChange, onSideDaysChange, scaleMode, onScaleModeChange)
@@ -130,8 +130,8 @@ Hero / TrendSection / 03 区块（RangeBar + DataTable）/ Theory 只消费上�
 4. **「今天」按地点时区算**（`tzParts(location.timeZone, now)`），不能用 `new Date()` 的本机日期。
 5. **公式同源**：`Hero` 的拆解（经度项 `off − 4×lon`、均时差项 `−eqTime`）与 `Theory` 卡片 D 必须和 `solarDay` 一致；改一处要同步另一处与测试。
 6. **颜色只写在 CSS 变量里**：`styles.css` 顶部 `:root` 与 `:root[data-theme='dark']` 两套。SVG 通过 className 取变量（三段的 `--tone` 在 CSS 里映射到 `--sunrise` / `--accent` / `--sunset`）；渐变 stop 用 `style={{ stopColor: 'var(--sunrise)' }}`（不要写在 SVG 属性字符串里）。
-7. **主题**写在 `<html data-theme="light|dark">`；`index.html` 内联脚本首帧前读 localStorage。
-8. **localStorage keys**：`solar-noon-city-v1`（只存手动选择的城市名；存在它时打开页面**不**自动定位）、`solar-noon-theme-v2`（`'dark'` / `'light'`，**只在手动切换时写入**；缺省跟随系统 `prefers-color-scheme`，未手动选择时监听系统变化）、`solar-noon-range-v1`（走势图窗口）与 `solar-noon-table-range-v1`（逐日数据窗口，格式相同、独立记住）、`solar-noon-band-scale-v1`（合并图纵轴比例尺 `'individual'` | `'unified'`，缺省 `individual`）、`solar-noon-zoom-hint-v1`（`'1'` = 横屏放大视图的「点右上角 ✕ 退出」提示已展示过一次）、`solar-noon-loc-v1`（最近一次定位结果 `{name, lat, lon, timeZone, source, reason, ts}`，7 天内直接复用；PC 上忽略 `source='geo'` 的缓存）、`solar-noon-ip-v1`（IP 坐标缓存 `{lat, lon, city, timeZone, provider, ts}`，12 小时内复用）、`solar-noon-install-dismiss-v1`（`'1'` = 点过「装到桌面」悬浮条的 ✕，不再提示）。
+7. **主题**写在 `<html data-theme="light|dark">`；主题**模式**有三档 `themeMode`：`system`（跟随系统，默认）| `light`（白天）| `dark`（黑夜），实际 `data-theme` = `resolveTheme(themeMode, 系统深浅色)`；`index.html` 内联脚本首帧前读 localStorage（只认 `light` / `dark`，缺省按系统深浅色算）。UI 在顶栏 `.theme-toggle`（`role="group"` + 三个 `.tt-opt` 按钮，`aria-pressed` 标当前档；桌面显示「跟随系统 / 白天 / 黑夜」文字，≤720px 只留图标）。App 始终监听 `prefers-color-scheme`（`systemDark` state），只有 `themeMode==='system'` 时生效。
+8. **localStorage keys**：`solar-noon-city-v1`（只存手动选择的城市名；存在它时打开页面**不**自动定位）、`solar-noon-theme-v2`（手动选了**白天 / 黑夜**才写入 `'light'` / `'dark'`；选「跟随系统」= 删掉这个键；缺省/无键即跟随系统 `prefers-color-scheme` 并实时监听变化）、`solar-noon-range-v1`（走势图窗口）与 `solar-noon-table-range-v1`（逐日数据窗口，格式相同、独立记住）、`solar-noon-band-scale-v1`（合并图纵轴比例尺 `'individual'` | `'unified'`，缺省 `individual`）、`solar-noon-zoom-hint-v1`（`'1'` = 横屏放大视图的「点右上角 ✕ 退出」提示已展示过一次）、`solar-noon-loc-v1`（最近一次定位结果 `{name, lat, lon, timeZone, source, reason, ts}`，7 天内直接复用；PC 上忽略 `source='geo'` 的缓存）、`solar-noon-ip-v1`（IP 坐标缓存 `{lat, lon, city, timeZone, provider, ts}`，12 小时内复用）、`solar-noon-install-dismiss-v1`（`'1'` = 点过「装到桌面」悬浮条的 ✕，不再提示）。
 9. **定位策略**（PC / 手机不同入口，统一落盘缓存）：
    - **PC（`isDesktop()` = `matchMedia('(hover: hover) and (pointer: fine)')`）→ 一律用 IP 推测**，根本不调用 `navigator.geolocation`；成功 `geoStatus='pc'`（文案「PC 版按 IP 推测…」），失败无手动城市时 `'pc-failed'`；
    - **手机 / 平板 → `getCurrentPosition`**（`timeout` 9 s、`maximumAge` 10 分钟）：成功 `applyCoords(..., 'geo')`（`source='geo'`、`geoStatus='ok'`，60 km 内用内置城市名，否则 `'我的位置'`）；被拒 / 失败 / 不支持再走 `locateByIp({ reason: 'fallback' })`，成功 `geoStatus='ok'`（文案「浏览器定位不可用，按 IP 推测…」），全失败 `'failed'` / `'unsupported'`；
